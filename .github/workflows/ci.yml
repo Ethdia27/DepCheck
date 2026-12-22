@@ -58,6 +58,10 @@ jobs:
             echo '::error::Run "pnpm build" and commit packages/github/dist-action'
             exit 1
           fi
+      - name: The API reference and the SDK example match the source
+        run: |
+          pnpm docs:reference --check
+          pnpm --filter depcheck-example-sdk run check
       - run: pnpm test
       - run: pnpm test:integration
       - run: pnpm test:perf

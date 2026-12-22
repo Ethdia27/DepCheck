@@ -112,16 +112,19 @@ registry metadata, but it is not a package manager: it does not backtrack or
 evaluate every platform marker. Such reports are marked `resolution: resolved`
 and carry a warning.
 
-**Configuration is code only on the CLI.** `depcheck.config.ts` is executed, so
-it is as trusted as the repository containing it. The server accepts JSON
-policy only and never evaluates uploaded configuration.
+**Configuration is code only where the repository is trusted.** `depcheck.config.ts` is executed, so
+it is as trusted as the repository containing it. For pull requests, the GitHub
+Action takes it from the base branch, so that a proposal cannot change the
+policy it is judged by. The server accepts JSON policy only and never evaluates
+uploaded configuration.
 
 ## Persistence (server)
 
-PostgreSQL holds organisations, hashed API tokens, projects, scans (the full
-report as JSONB plus extracted rows for cross-project queries), policies,
-webhooks and deliveries. Redis holds the shared HTTP cache, distributed rate
-limits and the BullMQ queues for scans, scheduled refreshes and webhooks.
+PostgreSQL holds organisations, hashed API tokens, projects, scans, policies,
+webhooks and deliveries. The full report is stored compressed; what queries
+across projects need is extracted into rows. Redis holds the shared HTTP cache,
+distributed rate limits and the BullMQ queues for scans, scheduled refreshes and
+webhooks.
 
 ## Extending
 

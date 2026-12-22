@@ -1,0 +1,15 @@
+{
+  "name": "depcheck-example-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "scan": "node scan.ts",
+    "webhooks": "node webhooks.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@depcheck/sdk": "workspace:^"
+  }
+}

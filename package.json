@@ -19,7 +19,8 @@
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only && pnpm build",
-    "release": "pnpm build && changeset publish --no-git-tag"
+    "release": "pnpm build && changeset publish --no-git-tag",
+    "docs:reference": "node scripts/generate-reference.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
