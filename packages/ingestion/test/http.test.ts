@@ -154,7 +154,7 @@ describe('failure handling', () => {
       retries: 0,
     });
     for (let i = 0; i < 5; i++) await expect(get(http, `${URL_A}${i}`)).rejects.toThrow();
-    await expect(get(http)).rejects.toThrow(/keeps failing/);
+    await expect(get(http)).rejects.toThrow(/keeps failing \(HTTP 500\); paused/);
     expect(calls).toHaveLength(5);
     clock.time += 31_000;
     expect((await get(http)).value).toEqual({ n: 1 });

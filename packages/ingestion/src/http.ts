@@ -65,6 +65,8 @@ interface HostState {
   failures: number;
   blockedUntil: number;
   blockReason: 'rate-limited' | 'failing' | null;
+  /** What the last failure was, e.g. `HTTP 503`. */
+  lastFailure: string;
 }
 
 interface Counter {
@@ -249,6 +251,7 @@ export class HttpClient {
         failures: 0,
         blockedUntil: 0,
         blockReason: null,
+        lastFailure: '',
       };
       this.#hosts.set(hostname, state);
     }
@@ -391,7 +394,10 @@ export class HttpClient {
     const until = new Date(host.blockedUntil).toISOString();
     throw host.blockReason === 'rate-limited'
       ? new DepCheckError('RATE_LIMITED', `${hostname} rate limit reached; resets ${until}`)
-      : new DepCheckError('SOURCE_UNAVAILABLE', `${hostname} keeps failing; paused until ${until}`);
+      : new DepCheckError(
+          'SOURCE_UNAVAILABLE',
+          `${hostname} keeps failing (${host.lastFailure}); paused until ${until}`,
+        );
   }
 
   async #send(
@@ -460,6 +466,7 @@ export class HttpClient {
         if (++host.failures >= BREAKER_THRESHOLD) {
           host.blockedUntil = this.#clock.now() + BREAKER_COOLDOWN_MS;
           host.blockReason = 'failing';
+          host.lastFailure = reason;
           host.failures = 0;
         }
         throw new DepCheckError(
