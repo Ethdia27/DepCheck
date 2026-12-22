@@ -115,7 +115,7 @@ export const DEFAULT_HOST_POLICIES: Record<string, HostPolicy> = {
   'index.crates.io': { concurrency: 16 },
   // The crates.io data access policy allows one request per second.
   'crates.io': { requestsPerSecond: 1, burst: 1, concurrency: 1 },
-  'repo1.maven.org': { requestsPerSecond: 20, burst: 20, concurrency: 8 },
+  'repo1.maven.org': { requestsPerSecond: 10, burst: 20, concurrency: 6 },
   'api.nuget.org': { concurrency: 12 },
   'azuresearch-usnc.nuget.org': { requestsPerSecond: 10, burst: 10, concurrency: 4 },
   'api.osv.dev': { concurrency: 8 },

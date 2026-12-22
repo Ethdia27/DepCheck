@@ -33,22 +33,24 @@ export interface DownloadStats {
 
 export interface RepositoryActivity {
   url: string;
-  archived: boolean;
+  /** Null when the forge does not say so to anonymous callers. */
+  archived: boolean | null;
   stars: number;
   forks: number;
   lastCommitAt?: string;
-  /** Activity inside the observation window. `null` means not collected. */
+  /** Length of the observation window for the counts below. */
   windowDays: number;
-  commits: number | null;
-  /** True when `commits` hit the page limit and is a lower bound. */
-  commitsCapped: boolean;
-  activeContributors: number | null;
-  issuesOpened: number | null;
-  issuesClosed: number | null;
-  pullRequestsOpened: number | null;
-  pullRequestsMerged: number | null;
+  commits: number;
+  /** People with at least one commit in the window. */
+  activeContributors: number;
+  issuesOpened: number;
+  issuesClosed: number;
+  pullRequestsOpened: number;
+  pullRequestsMerged: number;
+  /** All open issues. GitHub includes open pull requests in this number. */
   openIssues: number | null;
-  openPullRequests: number | null;
+  /** At least one count reached the page limit and is a lower bound. */
+  capped: boolean;
 }
 
 /**
