@@ -5,6 +5,7 @@ import {
   type HealthConfig,
   type HealthScore,
   type SignalResult,
+  type Vulnerability,
 } from '@depcheck/core';
 import type { HealthInput } from './input.js';
 import { listSignals } from './signals.js';
@@ -25,7 +26,7 @@ const round = (value: number, digits = 0): number => Number(value.toFixed(digits
  */
 export function scoreHealth(input: HealthInput, config: HealthConfig): HealthScore {
   const definitions = listSignals();
-  const categories = HEALTH_CATEGORIES.map((category): CategoryScore => {
+  const categories = HEALTH_CATEGORIES.map((category) => {
     const signals = definitions
       .filter((d) => d.category === category)
       .flatMap((definition): SignalResult[] => {
@@ -43,6 +44,39 @@ export function scoreHealth(input: HealthInput, config: HealthConfig): HealthSco
           },
         ];
       });
+    return { category, signals };
+  });
+  return combine(categories, input.vulnerabilities, config);
+}
+
+/**
+ * Applies other weights and caps to a finished score. Signals keep their
+ * score: thresholds need the original data, and a signal that was switched off
+ * when the score was made stays absent.
+ */
+export function reweightHealth(
+  health: HealthScore,
+  vulnerabilities: readonly Severe[],
+  config: HealthConfig,
+): HealthScore {
+  const defaults = new Map(listSignals().map((d) => [d.id, d.weight]));
+  const categories = health.categories.map(({ category, signals }) => ({
+    category,
+    signals: signals
+      .map((s) => ({ ...s, weight: config.signalWeights[s.id] ?? defaults.get(s.id) ?? s.weight }))
+      .filter((s) => s.weight > 0),
+  }));
+  return combine(categories, vulnerabilities, config);
+}
+
+type Severe = Pick<Vulnerability, 'malicious' | 'severity'>;
+
+function combine(
+  evaluated: readonly Pick<CategoryScore, 'category' | 'signals'>[],
+  vulnerabilities: readonly Severe[],
+  config: HealthConfig,
+): HealthScore {
+  const categories = evaluated.map(({ category, signals }): CategoryScore => {
     const expected = signals.reduce((total, s) => total + s.weight, 0);
     const scored = signals.filter((s) => s.score !== null);
     const available = scored.reduce((total, s) => total + s.weight, 0);
@@ -79,11 +113,11 @@ export function scoreHealth(input: HealthInput, config: HealthConfig): HealthSco
     adjustments.push({ reason, cap: limit });
   };
   // Good marks elsewhere must not hide a serious advisory.
-  if (input.vulnerabilities.some((v) => v.malicious)) {
+  if (vulnerabilities.some((v) => v.malicious)) {
     cap('Listed as malicious by an advisory database', config.caps.malicious);
-  } else if (input.vulnerabilities.some((v) => v.severity === 'critical')) {
+  } else if (vulnerabilities.some((v) => v.severity === 'critical')) {
     cap('Affected by a critical advisory', config.caps.critical);
-  } else if (input.vulnerabilities.some((v) => v.severity === 'high')) {
+  } else if (vulnerabilities.some((v) => v.severity === 'high')) {
     cap('Affected by a high severity advisory', config.caps.high);
   }
   return {

@@ -7,6 +7,8 @@ import {
   type ScanReport,
   severityRank,
 } from '@depcheck/core';
+import { summarize } from '@depcheck/engine';
+import { reweightHealth } from '@depcheck/health';
 import { evaluatePolicy } from '@depcheck/policy';
 import type { Project, Scan, WebhookEvent } from '@depcheck/sdk/client';
 import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
@@ -304,10 +306,14 @@ export class Store {
         })
         .where(eq(scans.id, scanId))
         .returning(scanColumns);
+      const stored = {
+        body: await pack(report),
+        original: report === input ? null : await pack(input),
+      };
       await tx
         .insert(reports)
-        .values({ scanId, body: await pack(report) })
-        .onConflictDoUpdate({ target: reports.scanId, set: { body: await pack(report) } });
+        .values({ scanId, ...stored })
+        .onConflictDoUpdate({ target: reports.scanId, set: stored });
 
       const [previous] = project.latestScanId
         ? await tx.select(scanColumns).from(scans).where(eq(scans.id, project.latestScanId))
@@ -362,7 +368,7 @@ export class Store {
     });
   }
 
-  /** Applies a policy set on the server. Without one, the report's own stands. */
+  /** Applies rules and weights set on the server. Without any, the report stands. */
   async applyPolicy(
     organizationId: string,
     projectId: string,
@@ -370,9 +376,19 @@ export class Store {
   ): Promise<ScanReport> {
     const { policy, origin } = await this.effectivePolicy(organizationId, projectId);
     if (origin === 'default') return report;
+    const affecting = Map.groupBy(report.vulnerabilities, (v) => v.dependency);
+    const dependencies = report.dependencies.map((d) => ({
+      ...d,
+      health: reweightHealth(d.health, affecting.get(d.key) ?? [], policy.health),
+    }));
     return {
       ...report,
-      policy: evaluatePolicy({ ...report, now: new Date(report.generatedAt) }, policy),
+      dependencies,
+      summary: summarize(dependencies, report.vulnerabilities, report.findings),
+      policy: evaluatePolicy(
+        { ...report, dependencies, now: new Date(report.generatedAt) },
+        policy,
+      ),
     };
   }
 
@@ -386,16 +402,27 @@ export class Store {
         .for('update');
       if (!project?.latestScanId) return;
       const store = new Store(tx as unknown as Database);
-      const report = await store.report(project.organizationId, project.latestScanId);
+      const [stored] = await tx
+        .select({ body: reports.body, original: reports.original })
+        .from(reports)
+        .where(eq(reports.scanId, project.latestScanId));
+      if (!stored) return;
+      const original = stored.original ?? stored.body;
+      const report = await unpack<ScanReport>(original);
       const updated = await store.applyPolicy(project.organizationId, project.id, report);
+      const changed = updated !== report;
       await tx
         .update(reports)
-        .set({ body: await pack(updated) })
+        .set({
+          body: changed ? await pack(updated) : original,
+          original: changed ? original : null,
+        })
         .where(eq(reports.scanId, project.latestScanId));
       await tx
         .update(scans)
-        .set({ policyStatus: updated.policy.status })
+        .set({ policyStatus: updated.policy.status, summary: updated.summary })
         .where(eq(scans.id, project.latestScanId));
+      await store.#replaceInventory(project.organizationId, project.id, updated);
     });
   }
 

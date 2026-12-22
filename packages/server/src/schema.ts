@@ -108,6 +108,8 @@ export const reports = pgTable('reports', {
     .primaryKey()
     .references(() => scans.id, { onDelete: 'cascade' }),
   body: bytea('body').notNull(),
+  /** The report as it was made, kept while a server policy changes it. */
+  original: bytea('original'),
 });
 
 /** Dependencies of each project's current scan, for organisation-wide queries. */

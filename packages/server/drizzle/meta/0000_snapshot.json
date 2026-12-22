@@ -1,5 +1,5 @@
 {
-  "id": "b81252e3-1545-4277-a571-ae8d5209332f",
+  "id": "c923026c-dca8-4b30-adc5-5a387b8477a8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -580,6 +580,12 @@
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
+        },
+        "original": {
+          "name": "original",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

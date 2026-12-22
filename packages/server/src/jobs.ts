@@ -158,7 +158,12 @@ export class Workers {
         .select({ name: projects.name })
         .from(projects)
         .where(eq(projects.id, row.projectId));
-      const config = parseConfig({ ...policy, projectName: project!.name });
+      // Thresholds need the raw data. Rules, exceptions and weights are applied
+      // when the report is stored, so that changing them later works both ways.
+      const config = parseConfig({
+        projectName: project!.name,
+        health: { thresholds: policy.health.thresholds },
+      });
       const report = await this.#analyse(await unpack(row.files), config);
       const { deliveries: queued } = await store.completeScan(scanId, report, { files: row.files });
       await jobs.enqueueDeliveries(queued);

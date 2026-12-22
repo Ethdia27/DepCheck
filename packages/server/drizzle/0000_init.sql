@@ -60,7 +60,8 @@ CREATE TABLE "projects" (
 --> statement-breakpoint
 CREATE TABLE "reports" (
 	"scan_id" uuid PRIMARY KEY NOT NULL,
-	"body" "bytea" NOT NULL
+	"body" "bytea" NOT NULL,
+	"original" "bytea"
 );
 --> statement-breakpoint
 CREATE TABLE "scans" (

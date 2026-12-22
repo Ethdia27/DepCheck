@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { parseConfig, type ScanReport } from '@depcheck/core';
 import { DepCheckClient, verifyWebhook } from '@depcheck/sdk';
+import { bootstrap } from '@depcheck/server';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reports, scans } from '../src/schema.js';
@@ -158,6 +159,51 @@ describe('scans', () => {
   });
 });
 
+describe('failures', () => {
+  it('does not present an outage as a clean result', async () => {
+    server.upstream.down = true;
+    try {
+      const files = {
+        'package-lock.json': JSON.stringify({
+          name: 'x',
+          lockfileVersion: 3,
+          packages: {
+            '': { dependencies: { zed: '1' } },
+            'node_modules/zed': { version: '1.0.0' },
+          },
+        }),
+      };
+      const { scan, report } = await scanned(admin, 'outage', files);
+      expect(scan.status).toBe('completed');
+      expect(report!.sources.some((s) => /osv/.test(s.source) && s.status === 'failed')).toBe(true);
+      expect(report!.dependencies[0]!.gaps.length).toBeGreaterThan(0);
+      expect(report!.dependencies[0]!.health.confidence).toBeLessThan(0.5);
+    } finally {
+      server.upstream.down = false;
+    }
+  });
+
+  it('picks up scans whose job got lost', async () => {
+    const { project } = await scanned(admin, 'lost');
+    const row = await server.store.project((await admin.identity()).organization.id, project.id);
+    const lost = await server.store.createScan(row, 'api', { files: row.files });
+    await server.workers.refresh();
+    expect((await admin.scans.get(lost.id)).status).toBe('queued');
+    await server.db
+      .update(scans)
+      .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(scans.id, lost.id));
+    await server.workers.refresh();
+    expect((await admin.scans.wait(lost.id, { intervalMs: 20 })).status).toBe('completed');
+    // An older scan that finishes late must not replace newer results.
+    expect((await admin.projects.get(project.id)).latestScan!.id).not.toBe(lost.id);
+  });
+
+  it('creates the first organisation only once', async () => {
+    expect(await bootstrap(server.db, 'Again', undefined)).toBeNull();
+  });
+});
+
 describe('access control', () => {
   it('demands credentials everywhere except for the contract', async () => {
     const anonymous = new DepCheckClient({ baseUrl: server.url });
@@ -296,6 +342,41 @@ describe('policies', () => {
     await settled('pass');
     expect((await scanned(own, 'p')).scan.policyStatus).toBe('pass');
     expect(await status(own.policy.set({ rules: { nonsense: {} } } as never))).toBe(400);
+
+    // Without any policy on the server, the report's own verdict returns.
+    await own.policy.reset();
+    await settled('fail');
+    expect((await own.policy.get(project.id)).origin).toBe('default');
+  });
+
+  it('applies health weights to reports that were scored elsewhere, and back', async () => {
+    const own = as((await server.organization('Weights')).token);
+    const { project, scan, report } = await scanned(own, 'w');
+    const health = async () =>
+      (await own.projects.get(project.id)).latestScan!.summary!.healthScore;
+    const before = await health();
+    await own.policy.set({
+      health: {
+        weights: {
+          security: 0,
+          maintenance: 0,
+          reliability: 0,
+          compatibility: 0,
+          license: 1,
+          ecosystem: 0,
+        },
+      },
+    });
+    await until(async () => (await health()) === 100);
+    const parser = (r: ScanReport) => r.dependencies.find((d) => d.name === 'parser')!.health;
+    // Caps hold whatever the weights are.
+    expect(parser(await own.scans.report(scan.id))).toMatchObject({
+      overall: 55,
+      adjustments: [{ cap: 55 }],
+    });
+    await own.policy.reset();
+    await until(async () => (await health()) === before);
+    expect(await own.scans.report(scan.id)).toEqual(report);
   });
 });
 
