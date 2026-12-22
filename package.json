@@ -18,8 +18,8 @@
     "format": "biome check --write .",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "pnpm build && changeset publish"
+    "version-packages": "changeset version && pnpm install --lockfile-only && pnpm build",
+    "release": "pnpm build && changeset publish --no-git-tag"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

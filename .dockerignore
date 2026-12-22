@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/dist-action
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+packages/server/public
+.git
+.github
+.changeset
+coverage
+docs
+examples
+Dockerfile
+compose.yaml
+*.md
+!packages/*/README.md
