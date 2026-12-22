@@ -24,9 +24,7 @@ It reads projects that use **npm, pnpm, Yarn, PyPI, Cargo, Maven and NuGet**.
 See [supported ecosystems](docs/ecosystems.md) for the exact files.
 
 > [!NOTE]
-> Until the first [release](https://github.com/Ethdia27/DepCheck/releases) is
-> out, use the action from `main` and build the images or the command line from
-> source, as shown below. The npm package named `depcheck` is an unrelated
+> DepCheck is not on npm. The npm package named `depcheck` is an unrelated
 > project.
 
 ## Check pull requests
@@ -43,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Ethdia27/DepCheck@main
+      - uses: Ethdia27/DepCheck@v0
 ```
 
 The action comments on pull requests that change dependencies, and fails those
@@ -55,11 +53,7 @@ on the change. More in the [action guide](docs/github-action.md).
 With Docker:
 
 ```bash
-docker build --target cli --tag depcheck-cli https://github.com/Ethdia27/DepCheck.git
-```
-
-```bash
-docker run --rm -v "$PWD:/project:ro" depcheck-cli
+docker run --rm -v "$PWD:/project:ro" ghcr.io/ethdia27/depcheck-cli
 ```
 
 Or with Node.js 22 or newer and pnpm:

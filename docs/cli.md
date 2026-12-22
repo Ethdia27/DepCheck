@@ -1,7 +1,7 @@
 # Command line
 
 `depcheck` stands for whichever way you run it: `docker run --rm -v
-"$PWD:/project:ro" depcheck-cli`, or `node packages/cli/dist/bin.js` after a
+"$PWD:/project:ro" ghcr.io/ethdia27/depcheck-cli`, or `node packages/cli/dist/bin.js` after a
 build. See the [README](../README.md#scan-a-project).
 
 ## scan
