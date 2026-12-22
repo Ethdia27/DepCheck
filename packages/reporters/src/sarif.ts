@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PolicyViolation, ScanReport } from '@depcheck/core';
-import { indexDependencies } from './format.js';
+import { indexDependencies, manifestOf } from './format.js';
 
 const LEVELS = { error: 'error', warn: 'warning', info: 'note' } as const;
 const RULES: Record<string, string> = {
@@ -20,8 +20,14 @@ const RULES: Record<string, string> = {
   minimumHealth: 'Dependency below the minimum health score',
 };
 
+export interface SarifOptions {
+  /** Where the scanned project is within the repository. */
+  directory?: string;
+}
+
 /** Policy violations as SARIF 2.1.0, for GitHub code scanning and similar. */
-export function renderSarif(report: ScanReport): string {
+export function renderSarif(report: ScanReport, { directory = '' }: SarifOptions = {}): string {
+  const prefix = directory === '' || directory === '.' ? '' : `${directory}/`;
   const dependencies = indexDependencies(report);
   const vulnerabilities = new Map(
     report.vulnerabilities.map((v) => [
@@ -32,22 +38,10 @@ export function renderSarif(report: ScanReport): string {
   const { violations } = report.policy;
   const rules = [...new Set(violations.map((v) => v.rule))];
 
-  const locate = (v: PolicyViolation): string => {
-    const d = v.dependency ? dependencies.get(v.dependency) : undefined;
-    const project = d?.path[0];
-    const snapshot =
-      report.snapshots.find(
-        (s) => s.ecosystem === d?.ecosystem && s.importers.some((i) => i.id === project),
-      ) ?? report.snapshots[0];
-    const importer = snapshot?.importers.find((i) => i.id === project);
-    const directory = importer && importer.path !== '.' ? `${importer.path}/` : '';
-    const files = snapshot?.files ?? [];
-    // The manifest is where a developer acts on a direct dependency.
-    const own = files.filter(
-      (f) => f.path.startsWith(directory) && !f.path.slice(directory.length).includes('/'),
-    );
-    return (own.find((f) => f.kind === 'manifest') ?? own[0] ?? files[0])?.path ?? 'package.json';
-  };
+  const locate = (v: PolicyViolation): string =>
+    prefix +
+    (manifestOf(report, v.dependency ? dependencies.get(v.dependency) : undefined) ??
+      'package.json');
 
   return `${JSON.stringify(
     {

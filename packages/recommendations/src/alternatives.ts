@@ -1,5 +1,7 @@
-import { createRequire } from 'node:module';
 import { resolveDocUrl } from 'module-replacements/dist/util.js';
+import simple from 'module-replacements/manifests/micro-utilities.json' with { type: 'json' };
+import native from 'module-replacements/manifests/native.json' with { type: 'json' };
+import preferred from 'module-replacements/manifests/preferred.json' with { type: 'json' };
 
 /** Community-maintained data from the e18e project (MIT). */
 export interface Alternative {
@@ -30,22 +32,16 @@ interface Manifest {
 }
 type Url = Parameters<typeof resolveDocUrl>[0];
 
-let manifests: [AlternativeSet['kind'], Manifest][] | undefined;
-function load(): [AlternativeSet['kind'], Manifest][] {
-  if (!manifests) {
-    const require = createRequire(import.meta.url);
-    manifests = [
-      ['native', require('module-replacements/manifests/native.json')],
-      ['simple', require('module-replacements/manifests/micro-utilities.json')],
-      ['preferred', require('module-replacements/manifests/preferred.json')],
-    ];
-  }
-  return manifests;
-}
+// Static imports, so that bundlers can include the data.
+const manifests = [
+  ['native', native],
+  ['simple', simple],
+  ['preferred', preferred],
+] as unknown as [AlternativeSet['kind'], Manifest][];
 
 /** Documented alternatives for an npm package. */
 export function findAlternatives(name: string): AlternativeSet | null {
-  for (const [kind, manifest] of load()) {
+  for (const [kind, manifest] of manifests) {
     if (!Object.hasOwn(manifest.mappings, name)) continue;
     const mapping = manifest.mappings[name]!;
     const guide = resolveDocUrl(mapping.url);

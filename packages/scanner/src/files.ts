@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DepCheckError } from '@depcheck/core';
 
@@ -68,10 +68,12 @@ export class DirectoryFiles implements ProjectFiles {
   readonly root: string;
   readonly #exclude: readonly string[];
   readonly #maxBytes: number;
+  readonly #realRoot: string;
   #listing: string[] | undefined;
 
   constructor(root: string, options: DirectoryOptions = {}) {
     this.root = path.resolve(root);
+    this.#realRoot = existsSync(this.root) ? realpathSync(this.root) : this.root;
     this.#exclude = options.exclude ?? [];
     this.#maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   }
@@ -105,7 +107,11 @@ export class DirectoryFiles implements ProjectFiles {
     if (absolute !== this.root && !absolute.startsWith(this.root + path.sep)) return null;
     let size: number;
     try {
-      const stats = statSync(absolute);
+      // A link may point to anything on the machine, and unreadable lines end up
+      // in warnings. The scanned project is not always trusted.
+      const real = realpathSync(absolute);
+      if (!real.startsWith(this.#realRoot + path.sep)) return null;
+      const stats = statSync(real);
       if (!stats.isFile()) return null;
       size = stats.size;
     } catch {

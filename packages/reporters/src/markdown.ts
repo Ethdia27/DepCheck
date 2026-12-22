@@ -18,6 +18,8 @@ import {
 export interface MarkdownOptions {
   /** Report of the target branch; limits the output to what changed. */
   baseline?: ScanReport;
+  /** Shown instead of the policy result, e.g. when only changes count. */
+  verdict?: ScanReport['policy']['status'];
   /** Rows shown per table. */
   limit?: number;
 }
@@ -60,7 +62,7 @@ export function renderMarkdown(report: ScanReport, options: MarkdownOptions = {}
     ? ` (${diff.healthDelta > 0 ? '+' : '−'}${Math.abs(diff.healthDelta)})`
     : '';
   const lines = [
-    `## DepCheck: ${STATUS[policy.status]}`,
+    `## DepCheck: ${STATUS[options.verdict ?? policy.status]}`,
     '',
     ...table(
       ['Dependencies', 'Advisories', 'Health', 'Policy'],
@@ -156,6 +158,16 @@ export function renderMarkdown(report: ScanReport, options: MarkdownOptions = {}
   }
   if (diff && vulnerabilities.length + violations.length + diff.changes.length === 0) {
     lines.push('No dependency changes.', '');
+  }
+  if (diff) {
+    const known = policy.violations.filter((v) => v.level !== 'info').length;
+    const added = diff.newViolations.filter((v) => v.level !== 'info').length;
+    if (known > added) {
+      lines.push(
+        `_${plural(known - added, 'policy finding')} existed before and are not listed._`,
+        '',
+      );
+    }
   }
   if (policy.suppressed.length > 0) {
     lines.push(

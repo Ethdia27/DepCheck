@@ -4,6 +4,9 @@
   "description": "GitHub Action and pull request integration for DepCheck",
   "license": "MIT",
   "type": "module",
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs"
+  },
   "engines": {
     "node": ">=22"
   },

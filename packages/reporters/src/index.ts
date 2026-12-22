@@ -5,7 +5,9 @@ import { renderMarkdown } from './markdown.js';
 import { renderSarif } from './sarif.js';
 import { renderTerminal } from './terminal.js';
 
+export { indexDependencies, manifestOf, plural } from './format.js';
 export { escapeMarkdown, type MarkdownOptions, renderMarkdown } from './markdown.js';
+export type { SarifOptions } from './sarif.js';
 export { renderTerminal, type TerminalOptions } from './terminal.js';
 export { renderHtml, renderJson, renderSarif };
 

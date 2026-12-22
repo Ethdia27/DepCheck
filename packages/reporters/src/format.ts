@@ -42,3 +42,22 @@ export function advisoryFailures(report: ScanReport) {
 /** Only web links may leave a report. */
 export const safeUrl = (url: string | null | undefined): string | null =>
   url && /^https?:\/\//i.test(url) ? url : null;
+
+/** The file in which a developer would act on a dependency. */
+export function manifestOf(
+  report: ScanReport,
+  dependency: DependencyReport | undefined,
+): string | undefined {
+  const project = dependency?.path[0];
+  const snapshot =
+    report.snapshots.find(
+      (s) => s.ecosystem === dependency?.ecosystem && s.importers.some((i) => i.id === project),
+    ) ?? report.snapshots[0];
+  const importer = snapshot?.importers.find((i) => i.id === project);
+  const directory = importer && importer.path !== '.' ? `${importer.path}/` : '';
+  const files = snapshot?.files ?? [];
+  const own = files.filter(
+    (f) => f.path.startsWith(directory) && !f.path.slice(directory.length).includes('/'),
+  );
+  return (own.find((f) => f.kind === 'manifest') ?? own[0] ?? files[0])?.path;
+}
