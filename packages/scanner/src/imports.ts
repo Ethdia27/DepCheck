@@ -7,7 +7,8 @@ const LOCKFILES = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock
 const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 
 /** Loaded by frameworks or bundlers without ever being mentioned in code. */
-const IMPLICIT = /^(?:@types\/|react-dom$|react-native-web$|sharp$|encoding$|bufferutil$|utf-8-validate$|tslib$|regenerator-runtime$|core-js$|@babel\/runtime$|pg-native$)/;
+const IMPLICIT =
+  /^(?:@types\/|react-dom$|react-native-web$|sharp$|encoding$|bufferutil$|utf-8-validate$|tslib$|regenerator-runtime$|core-js$|@babel\/runtime$|pg-native$)/;
 
 export interface UnusedDependency {
   name: string;
@@ -62,6 +63,7 @@ export function findUnusedNpmDependencies(files: ProjectFiles): UnusedDependency
     .map(({ name, directory }) => ({
       name,
       directory,
-      filesSearched: searched.get(directory)! / wanted.filter((w) => w.directory === directory).length,
+      filesSearched:
+        searched.get(directory)! / wanted.filter((w) => w.directory === directory).length,
     }));
 }

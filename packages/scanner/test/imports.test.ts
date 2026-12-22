@@ -6,7 +6,14 @@ const unused = (files: Record<string, string>) =>
 
 it('reports only production dependencies that are mentioned nowhere', () => {
   const manifest = JSON.stringify({
-    dependencies: { used: '1', dynamic: '1', 'in-config': '1', 'in-script': '1', unused: '1', sharp: '1' },
+    dependencies: {
+      used: '1',
+      dynamic: '1',
+      'in-config': '1',
+      'in-script': '1',
+      unused: '1',
+      sharp: '1',
+    },
     devDependencies: { tool: '1' },
     scripts: { start: 'in-script serve' },
   });

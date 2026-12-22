@@ -1,7 +1,7 @@
 import {
   atLeast,
-  daysBetween,
   type DependencyReport,
+  daysBetween,
   type Finding,
   formatAge,
   getEcosystem,
@@ -36,7 +36,10 @@ type Level = 'error' | 'warn' | 'info' | 'off';
 const CHANGE_RANK = { none: 0, unknown: 0, prerelease: 1, patch: 1, minor: 2, major: 3 } as const;
 
 /** Applies organisation rules to a finished analysis. Pure and synchronous. */
-export function evaluatePolicy(input: PolicyInput, policy: Pick<PolicyDocument, 'rules' | 'exceptions'>): PolicyResult {
+export function evaluatePolicy(
+  input: PolicyInput,
+  policy: Pick<PolicyDocument, 'rules' | 'exceptions'>,
+): PolicyResult {
   const candidates = collect(input, policy.rules);
   const byKey = new Map(input.dependencies.map((d) => [d.key, d]));
   const matched = new Set<PolicyException>();
@@ -65,7 +68,8 @@ export function evaluatePolicy(input: PolicyInput, policy: Pick<PolicyDocument, 
     } else violations.push(violation);
   }
   for (const e of active) {
-    if (!matched.has(e)) notices.push(`The exception for ${describe(e)} matched nothing and can be removed.`);
+    if (!matched.has(e))
+      notices.push(`The exception for ${describe(e)} matched nothing and can be removed.`);
   }
   const rank = { error: 0, warn: 1, info: 2 };
   violations.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -81,7 +85,8 @@ export function evaluatePolicy(input: PolicyInput, policy: Pick<PolicyDocument, 
   };
 }
 
-const describe = (e: PolicyException): string => [e.package, e.advisory].filter(Boolean).join(' / ');
+const describe = (e: PolicyException): string =>
+  [e.package, e.advisory].filter(Boolean).join(' / ');
 
 export interface PackagePattern {
   ecosystem?: string;
@@ -103,7 +108,10 @@ export function parsePackagePattern(text: string): PackagePattern {
   };
 }
 
-export function matchesPackage(pattern: PackagePattern, d: Pick<DependencyReport, 'ecosystem' | 'name' | 'version'>): boolean {
+export function matchesPackage(
+  pattern: PackagePattern,
+  d: Pick<DependencyReport, 'ecosystem' | 'name' | 'version'>,
+): boolean {
   if (pattern.ecosystem && pattern.ecosystem !== d.ecosystem) return false;
   const { normalizeName, versioning } = getEcosystem(d.ecosystem);
   const name = pattern.name.includes('*') ? pattern.name : normalizeName(pattern.name);
@@ -133,7 +141,13 @@ function applies(
 function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
   const result: Candidate[] = [];
   const byKey = new Map(input.dependencies.map((d) => [d.key, d]));
-  const add = (level: Level, rule: RuleName, dependency: string, message: string, extra: Partial<Candidate> = {}) => {
+  const add = (
+    level: Level,
+    rule: RuleName,
+    dependency: string,
+    message: string,
+    extra: Partial<Candidate> = {},
+  ) => {
     if (level !== 'off') result.push({ rule, level, dependency, message, ...extra });
   };
 
@@ -144,7 +158,13 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
     const type = v.malicious ? 'malicious' : 'vulnerability';
     const extra = { advisories, findingId: `${type}|${v.dependency}|${v.id}` };
     if (v.malicious) {
-      add(rules.malicious.level, 'malicious', v.dependency, `${name} is reported as malicious (${v.id})`, extra);
+      add(
+        rules.malicious.level,
+        'malicious',
+        v.dependency,
+        `${name} is reported as malicious (${v.id})`,
+        extra,
+      );
       continue;
     }
     const rule = rules.vulnerabilities;
@@ -175,7 +195,12 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
   for (const finding of input.findings) {
     const rule = direct[finding.type];
     if (!rule) continue;
-    if (rule === 'deprecated' && rules.deprecated.directOnly && !byKey.get(finding.dependency)?.direct) continue;
+    if (
+      rule === 'deprecated' &&
+      rules.deprecated.directOnly &&
+      !byKey.get(finding.dependency)?.direct
+    )
+      continue;
     // Several majors side by side are normal in npm and Cargo.
     const level =
       rule === 'conflicts' && finding.severity === 'low' && rules.conflicts.level !== 'off'
@@ -193,7 +218,12 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
     if (typeof last === 'string' && (d.direct || !staleRelease.directOnly)) {
       const age = daysBetween(last, input.now);
       if (age > staleRelease.maxAgeDays) {
-        add(staleRelease.level, 'staleRelease', d.key, `${d.name} was last released ${formatAge(age)} ago`);
+        add(
+          staleRelease.level,
+          'staleRelease',
+          d.key,
+          `${d.name} was last released ${formatAge(age)} ago`,
+        );
       }
     }
     if (
@@ -201,11 +231,20 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
       CHANGE_RANK[d.updateType] >= CHANGE_RANK[outdated.minChange] &&
       d.latest
     ) {
-      add(outdated.level, 'outdated', d.key, `${name} is a ${d.updateType} version behind ${d.latest}`);
+      add(
+        outdated.level,
+        'outdated',
+        d.key,
+        `${name} is a ${d.updateType} version behind ${d.latest}`,
+      );
     }
     if (d.direct || !minimumHealth.directOnly) {
       const { health } = d;
-      if (health.overall !== null && health.confidence >= minimumHealth.minConfidence && health.overall < minimumHealth.overall) {
+      if (
+        health.overall !== null &&
+        health.confidence >= minimumHealth.minConfidence &&
+        health.overall < minimumHealth.overall
+      ) {
         add(
           minimumHealth.level,
           'minimumHealth',
@@ -221,7 +260,12 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
           score.confidence >= minimumHealth.minConfidence &&
           score.score < threshold
         ) {
-          add(minimumHealth.level, 'minimumHealth', d.key, `${name} scores ${score.score} for ${category}, below ${threshold}`);
+          add(
+            minimumHealth.level,
+            'minimumHealth',
+            d.key,
+            `${name} scores ${score.score} for ${category}, below ${threshold}`,
+          );
         }
       }
     }
@@ -241,7 +285,14 @@ function checkLicense(
     // Do not blame a package for data we chose not to collect.
     const uncollected = d.gaps.some((g) => g.field === 'license' && g.reason !== 'not-provided');
     if (!uncollected) {
-      add(rule.unknown, 'licenses', d.key, declared ? `${name} has an unrecognised licence: ${declared.slice(0, 80)}` : `${name} declares no licence`);
+      add(
+        rule.unknown,
+        'licenses',
+        d.key,
+        declared
+          ? `${name} has an unrecognised licence: ${declared.slice(0, 80)}`
+          : `${name} declares no licence`,
+      );
     }
     return;
   }

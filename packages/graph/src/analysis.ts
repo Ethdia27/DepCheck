@@ -81,8 +81,25 @@ export interface UpgradePlan {
   kind: 'direct' | 'refresh' | 'parents';
   /** Edges whose range excludes `toVersion`. */
   blockers: DependencyEdge[];
+  /** Edges from packages whose requirement is not known. */
+  unknown: DependencyEdge[];
   /** Direct dependencies through which the blockers are reached. */
   entryPoints: string[];
+}
+
+/**
+ * Whether a requirement lets the package manager arrive at `version` or newer
+ * on its own. Maven and NuGet pick the stated minimum, so a requirement on an
+ * older version holds the package back even though it does not forbid newer.
+ */
+export function requirementAllows(ecosystem: string, range: string, version: string): boolean {
+  const { versioning } = getEcosystem(ecosystem);
+  if (!versioning.isValidRange(range)) return true;
+  const preferred = versioning.preferredVersion(range);
+  if (preferred !== null && versioning.isValid(preferred)) {
+    return versioning.compare(preferred, version) >= 0;
+  }
+  return versioning.satisfies(version, range);
 }
 
 /** Works out what has to change before `target` can move to `toVersion`. */
@@ -90,23 +107,33 @@ export function planUpgrade(
   graph: DependencyGraph,
   target: string,
   toVersion: string,
+  /** Supplies ranges that the lockfile does not record. */
+  rangeOf: (edge: DependencyEdge) => string | undefined = (e) => e.range,
 ): UpgradePlan {
-  const { versioning } = getEcosystem(target.slice(0, target.indexOf(':')));
-  const incoming = graph.dependentsOf(target);
+  const ecosystem = target.slice(0, target.indexOf(':'));
   const isProject = (id: string) => id.startsWith('project:');
-  const blockers = incoming.filter((e) => {
-    // Lockfiles that do not record a range give us nothing to object to,
-    // except in projects, where a pinned requirement is the common case.
-    if (!e.range) return isProject(e.from);
-    return versioning.isValidRange(e.range) && !versioning.satisfies(toVersion, e.range);
-  });
-  const parents = blockers.filter((e) => !isProject(e.from));
+  const incoming = graph.dependentsOf(target);
+  const blockers: DependencyEdge[] = [];
+  const unknown: DependencyEdge[] = [];
+  for (const edge of incoming) {
+    const range = edge.range ?? rangeOf(edge);
+    if (range === undefined) {
+      // In a project, an unrecorded requirement is usually an exact pin.
+      (isProject(edge.from) ? blockers : unknown).push(edge);
+    } else if (!requirementAllows(ecosystem, range, toVersion)) blockers.push({ ...edge, range });
+  }
+  // With Maven and NuGet the project's own requirement beats transitive ones.
+  const projectWins = ecosystem === 'maven' || ecosystem === 'nuget';
+  const parents =
+    projectWins && incoming.some((e) => isProject(e.from))
+      ? []
+      : blockers.filter((e) => !isProject(e.from));
   const entryPoints = new Set<string>();
   for (const { from } of parents) {
     for (const route of graph.paths(from, 3)) if (route[1]) entryPoints.add(route[1]);
   }
   const kind = parents.length > 0 ? 'parents' : blockers.length > 0 ? 'direct' : 'refresh';
-  return { target, toVersion, kind, blockers, entryPoints: [...entryPoints] };
+  return { target, toVersion, kind, blockers, unknown, entryPoints: [...entryPoints] };
 }
 
 export interface RiskyPath {
