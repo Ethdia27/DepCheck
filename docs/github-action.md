@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Ethdia27/DepCheck@main
+      - uses: Ethdia27/DepCheck@v0
 ```
 
-The examples use `main`. Pin a [release](https://github.com/Ethdia27/DepCheck/releases),
-once there is one, or a commit if you depend on it. [examples/workflows](../examples/workflows) has complete files.
+`v0` follows the latest 0.x [release](https://github.com/Ethdia27/DepCheck/releases).
+Pin a full version or a commit if you want to update by hand. [examples/workflows](../examples/workflows) has complete files.
 
 ## Pull requests
 
@@ -91,7 +91,7 @@ steps:
     with:
       ref: refs/pull/${{ github.event.pull_request.number }}/merge
       persist-credentials: false
-  - uses: Ethdia27/DepCheck@main
+  - uses: Ethdia27/DepCheck@v0
 ```
 
 Only do this in a workflow that does nothing else. Any later step that runs code

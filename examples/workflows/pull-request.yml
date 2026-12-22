@@ -15,4 +15,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Pin a commit in real projects.
-      - uses: Ethdia27/DepCheck@main
+      - uses: Ethdia27/DepCheck@v0

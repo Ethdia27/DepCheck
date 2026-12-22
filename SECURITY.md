@@ -20,7 +20,7 @@ result is a [normal issue](https://github.com/Ethdia27/DepCheck/issues/new/choos
 
 ## Supported versions
 
-Fixes go into the latest release. Until the first release, that is `main`.
+Fixes go into the latest release.
 
 ## What DepCheck protects against
 
