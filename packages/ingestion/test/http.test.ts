@@ -2,8 +2,8 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
-  FileCache,
   type FetchLike,
+  FileCache,
   HttpClient,
   type HttpClientOptions,
   LocalRateLimiter,
@@ -16,7 +16,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 const URL_A = 'https://registry.example/a';
 const START = Date.parse('2026-01-01T00:00:00Z');
 
-function setup(responses: (Response | Error | (() => Response))[], options: HttpClientOptions = {}) {
+function setup(
+  responses: (Response | Error | (() => Response))[],
+  options: HttpClientOptions = {},
+) {
   const clock = {
     time: START,
     slept: [] as number[],

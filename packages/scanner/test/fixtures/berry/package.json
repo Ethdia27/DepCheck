@@ -1,0 +1,12 @@
+{
+  "name": "fx",
+  "version": "1.0.0",
+  "dependencies": {
+    "alias-ms": "npm:ms@2.0.0",
+    "express": "4.17.1",
+    "lodash": "4.17.20"
+  },
+  "devDependencies": {
+    "mocha": "^9.0.0"
+  }
+}

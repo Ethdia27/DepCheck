@@ -229,7 +229,9 @@ export const PolicyResultSchema = z.object({
   status: z.enum(['pass', 'warn', 'fail']),
   violations: z.array(PolicyViolationSchema),
   /** Violations silenced by an approved exception, kept for auditability. */
-  suppressed: z.array(PolicyViolationSchema.extend({ reason: z.string(), expires: z.string().optional() })),
+  suppressed: z.array(
+    PolicyViolationSchema.extend({ reason: z.string(), expires: z.string().optional() }),
+  ),
   /** Exceptions that expired or matched nothing. */
   notices: z.array(z.string()),
 });

@@ -48,8 +48,12 @@ describe('maven ordering', () => {
   });
 
   it('recognises prereleases without mistaking classifiers for them', () => {
-    expect(['1.0-RC1', '2.0.0.M1', '1.0-SNAPSHOT', '3.0-b02'].every(mavenScheme.isPrerelease)).toBe(true);
-    expect(['1.0', '31.1-jre', '5.0.Final', '2.0.0.RELEASE'].some(mavenScheme.isPrerelease)).toBe(false);
+    expect(['1.0-RC1', '2.0.0.M1', '1.0-SNAPSHOT', '3.0-b02'].every(mavenScheme.isPrerelease)).toBe(
+      true,
+    );
+    expect(['1.0', '31.1-jre', '5.0.Final', '2.0.0.RELEASE'].some(mavenScheme.isPrerelease)).toBe(
+      false,
+    );
   });
 });
 
@@ -61,7 +65,15 @@ describe('interval parsing', () => {
 
 describe('nuget', () => {
   it('orders four-part and prerelease versions', () => {
-    const order = ['1.0.0-alpha', '1.0.0-alpha.2', '1.0.0-alpha.10', '1.0.0-Beta', '1.0.0', '1.0.0.1', '1.0.1'];
+    const order = [
+      '1.0.0-alpha',
+      '1.0.0-alpha.2',
+      '1.0.0-alpha.10',
+      '1.0.0-Beta',
+      '1.0.0',
+      '1.0.0.1',
+      '1.0.1',
+    ];
     expect(sorted(nugetScheme, [...order].reverse())).toEqual(order);
     expect(nugetScheme.compare('1.0', '1.0.0.0')).toBe(0);
     expect(nugetScheme.compare('1.0.0+abc', '1.0.0+def')).toBe(0);

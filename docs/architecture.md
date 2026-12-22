@@ -9,11 +9,11 @@ reference for how the system fits together.
 1. **Evidence before opinion.** Every metric carries provenance (source, URL,
    fetch time, cache state). Every score, finding and recommendation lists the
    evidence that produced it.
-2. **Missing data is data.** When a source is unavailable we record a *gap*. A
+2. **Missing data is data.** When a source is unavailable we record a _gap_. A
    gap lowers confidence; it never silently lowers (or raises) a score.
 3. **Facts and heuristics are different things.** A vulnerability or malware
    verdict only ever comes from a published advisory. Our own detectors emit
-   *signals*, worded as observations to review.
+   _signals_, worded as observations to review.
 4. **Layers do not leak.** Collection, analysis, policy and presentation are
    separate packages with one-way dependencies.
 5. **Developers stay in control.** Recommendations are advice. Nothing in this
@@ -49,20 +49,20 @@ reference for how the system fits together.
                                                   └──────────┘   └─────┘
 ```
 
-| Package | Responsibility | Must not |
-| --- | --- | --- |
-| `core` | Domain types, the versioned `ScanReport` Zod schema, config schema, per-ecosystem version semantics, SPDX licence classification | perform I/O |
-| `ingestion` | HTTP client: caching, revalidation, rate limits, retries, circuit breaking, provenance | know about packages |
-| `scanner` | Parse manifests and lockfiles into a `DependencySnapshot` | touch the network |
-| `registries` | Registry adapters, repository-activity collectors, resolution of manifests that have no lockfile | judge anything |
-| `security` | Advisory sources, affected-version matching, alias merging, end-of-life data, offline database | invent advisories |
-| `graph` | Compact property graph, paths, dominators, multi-project queries | perform I/O |
-| `health` | Turn profiles into signals, category scores and findings | decide pass/fail |
-| `policy` | Evaluate a finished analysis against organisation rules | change scores |
-| `recommendations` | Propose upgrades, replacements and removals with evidence | modify files |
-| `engine` | Orchestrate the above into a `ScanReport` | render output |
-| `reporters` | JSON, HTML, Markdown, SARIF and terminal output | compute results |
-| `cli`, `github`, `server`, `sdk`, `dashboard` | Entry points | contain analysis logic |
+| Package                                       | Responsibility                                                                                                                   | Must not               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `core`                                        | Domain types, the versioned `ScanReport` Zod schema, config schema, per-ecosystem version semantics, SPDX licence classification | perform I/O            |
+| `ingestion`                                   | HTTP client: caching, revalidation, rate limits, retries, circuit breaking, provenance                                           | know about packages    |
+| `scanner`                                     | Parse manifests and lockfiles into a `DependencySnapshot`                                                                        | touch the network      |
+| `registries`                                  | Registry adapters, repository-activity collectors, resolution of manifests that have no lockfile                                 | judge anything         |
+| `security`                                    | Advisory sources, affected-version matching, alias merging, end-of-life data, offline database                                   | invent advisories      |
+| `graph`                                       | Compact property graph, paths, dominators, multi-project queries                                                                 | perform I/O            |
+| `health`                                      | Turn profiles into signals, category scores and findings                                                                         | decide pass/fail       |
+| `policy`                                      | Evaluate a finished analysis against organisation rules                                                                          | change scores          |
+| `recommendations`                             | Propose upgrades, replacements and removals with evidence                                                                        | modify files           |
+| `engine`                                      | Orchestrate the above into a `ScanReport`                                                                                        | render output          |
+| `reporters`                                   | JSON, HTML, Markdown, SARIF and terminal output                                                                                  | compute results        |
+| `cli`, `github`, `server`, `sdk`, `dashboard` | Entry points                                                                                                                     | contain analysis logic |
 
 Packages beyond those in the original brief (`ingestion`, `policy`, `engine`,
 `reporters`, `github`, `dashboard`) exist to keep the four concerns separate.

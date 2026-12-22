@@ -1,6 +1,6 @@
 import type { VersionChange, VersionScheme } from './types.js';
 
-export { inInterval, type Interval, parseIntervals } from './interval.js';
+export { type Interval, inInterval, parseIntervals } from './interval.js';
 export { mavenScheme } from './maven.js';
 export { nugetScheme } from './nuget.js';
 export { pep440Scheme } from './pep440.js';

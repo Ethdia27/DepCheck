@@ -28,9 +28,15 @@ export interface LicenseAssessment {
 
 const RULES: [RegExp, LicenseCategory][] = [
   [/^(CC0-|Unlicense$|0BSD$|PDDL-|SAX-PD|blessing$|CC-PDDC$|MIT-0$)/, 'public-domain'],
-  [/^(SSPL-|BUSL-|Elastic-|CC-BY-NC|PolyForm-|Parity-|Prosperity-|RSAL|CC-BY-ND)/, 'source-available'],
+  [
+    /^(SSPL-|BUSL-|Elastic-|CC-BY-NC|PolyForm-|Parity-|Prosperity-|RSAL|CC-BY-ND)/,
+    'source-available',
+  ],
   [/^(AGPL-|RPL-|OSL-|EUPL-|CPAL-)/, 'network-copyleft'],
-  [/^(LGPL-|MPL-|EPL-|CDDL-|CPL-|APSL-|MS-RL$|CECILL-C$|Ruby$|ErlPL-|SPL-|Artistic-1|OFL-|LPL-|NPL-)/, 'weak-copyleft'],
+  [
+    /^(LGPL-|MPL-|EPL-|CDDL-|CPL-|APSL-|MS-RL$|CECILL-C$|Ruby$|ErlPL-|SPL-|Artistic-1|OFL-|LPL-|NPL-)/,
+    'weak-copyleft',
+  ],
   [/^(GPL-|CECILL-(1|2)|CC-BY-SA|Sleepycat$|QPL-|copyleft-next)/, 'strong-copyleft'],
   [
     /^(MIT|Apache-|BSD-|ISC$|Zlib$|zlib-|X11|Python-|PSF-|CNRI-|BSL-1|Artistic-2|CC-BY-\d|AFL-|WTFPL$|NCSA$|PostgreSQL$|Unicode-|OpenSSL|curl$|libpng|FTL$|HPND|NTP|W3C|MS-PL$|BlueOak-|TCL$|Info-ZIP$|IJG$|ICU$|Libpng|ZPL-|UPL-|MulanPSL-|EDL-|JSON$|bzip2-|SMLNJ$|Vim$|ECL-|AML$|FSFAP|Beerware$|CDLA-Permissive|LicenseRef-scancode-public-domain$|Naumen$|Xnet$|Fair$|EFL-|Intel$)/,

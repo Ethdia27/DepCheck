@@ -353,9 +353,7 @@ export class HttpClient {
 
     let value: T;
     try {
-      value = options.reduce
-        ? options.reduce.fn(response.body)
-        : (JSON.parse(response.body) as T);
+      value = options.reduce ? options.reduce.fn(response.body) : (JSON.parse(response.body) as T);
     } catch (error) {
       if (error instanceof DepCheckError) throw error;
       throw new DepCheckError('INVALID_RESPONSE', `Unexpected response from ${url}`, {
@@ -428,8 +426,7 @@ export class HttpClient {
       }
 
       const status = 'error' in outcome ? null : outcome.status;
-      const demanded =
-        'error' in outcome ? null : serverDelay(outcome.headers, this.#clock.now());
+      const demanded = 'error' in outcome ? null : serverDelay(outcome.headers, this.#clock.now());
       const limited = status === 429 || (status === 403 && demanded !== null);
       const reason = 'error' in outcome ? describeCause(outcome.error) : `HTTP ${status}`;
 
@@ -440,7 +437,10 @@ export class HttpClient {
       }
       const retryable = status === null || limited || RETRYABLE.has(status);
       if (!retryable) {
-        throw new DepCheckError('SOURCE_UNAVAILABLE', `${hostname} refused the request (${reason})`);
+        throw new DepCheckError(
+          'SOURCE_UNAVAILABLE',
+          `${hostname} refused the request (${reason})`,
+        );
       }
       if (attempt >= this.#options.retries) {
         if (++host.failures >= BREAKER_THRESHOLD) {

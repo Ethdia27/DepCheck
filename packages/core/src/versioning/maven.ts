@@ -140,8 +140,7 @@ export const mavenScheme: VersionScheme = {
   isValid: (v) => v !== '' && !/[\s[\](),${}]/.test(v),
   compare,
   isPrerelease: (v) => PRERELEASE.test(v),
-  isValidRange: (r) =>
-    isInterval(r) ? parseIntervals(r) !== null : mavenScheme.isValid(r.trim()),
+  isValidRange: (r) => (isInterval(r) ? parseIntervals(r) !== null : mavenScheme.isValid(r.trim())),
   satisfies: (v, r) => {
     // A bare version is a soft requirement that mediation may override.
     if (!isInterval(r)) return mavenScheme.isValid(r.trim());

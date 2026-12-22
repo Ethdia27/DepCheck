@@ -22,7 +22,10 @@ export const systemClock: Clock = {
 /** Decides how long a request to `host` has to wait before it may start. */
 export interface RateLimiter {
   /** Reserves a slot and returns the delay in milliseconds before using it. */
-  reserve(host: string, policy: Required<Pick<HostPolicy, 'requestsPerSecond' | 'burst'>>): Promise<number>;
+  reserve(
+    host: string,
+    policy: Required<Pick<HostPolicy, 'requestsPerSecond' | 'burst'>>,
+  ): Promise<number>;
 }
 
 /**

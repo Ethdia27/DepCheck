@@ -210,7 +210,10 @@ export function defineConfig(config: UserConfig): UserConfig {
 export function parseConfig(input: unknown, origin = 'configuration'): Config {
   const result = ConfigSchema.safeParse(input ?? {});
   if (!result.success) {
-    throw new DepCheckError('CONFIG_INVALID', `Invalid ${origin}:\n${z.prettifyError(result.error)}`);
+    throw new DepCheckError(
+      'CONFIG_INVALID',
+      `Invalid ${origin}:\n${z.prettifyError(result.error)}`,
+    );
   }
   return result.data;
 }

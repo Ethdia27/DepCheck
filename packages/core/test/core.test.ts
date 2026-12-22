@@ -13,14 +13,22 @@ import { describe, expect, it } from 'vitest';
 
 describe('package identity', () => {
   it('normalises names per ecosystem', () => {
-    expect(packageKey({ ecosystem: 'pypi', name: 'Flask_SQLAlchemy' })).toBe('pypi:flask-sqlalchemy');
-    expect(packageKey({ ecosystem: 'nuget', name: 'Newtonsoft.Json' })).toBe('nuget:newtonsoft.json');
+    expect(packageKey({ ecosystem: 'pypi', name: 'Flask_SQLAlchemy' })).toBe(
+      'pypi:flask-sqlalchemy',
+    );
+    expect(packageKey({ ecosystem: 'nuget', name: 'Newtonsoft.Json' })).toBe(
+      'nuget:newtonsoft.json',
+    );
     expect(versionKey({ ecosystem: 'npm', name: '@a/b', version: '1.0.0' })).toBe('npm:@a/b@1.0.0');
   });
 
   it('formats package URLs', () => {
-    expect(toPurl({ ecosystem: 'npm', name: '@babel/core', version: '7.0.0' })).toBe('pkg:npm/%40babel/core@7.0.0');
-    expect(toPurl({ ecosystem: 'maven', name: 'org.a:b', version: '1' })).toBe('pkg:maven/org.a/b@1');
+    expect(toPurl({ ecosystem: 'npm', name: '@babel/core', version: '7.0.0' })).toBe(
+      'pkg:npm/%40babel/core@7.0.0',
+    );
+    expect(toPurl({ ecosystem: 'maven', name: 'org.a:b', version: '1' })).toBe(
+      'pkg:maven/org.a/b@1',
+    );
   });
 });
 
@@ -65,7 +73,9 @@ describe('configuration', () => {
 
   it('requires a reason and a target for exceptions', () => {
     expect(() => parseConfig({ exceptions: [{ package: 'x', reason: '' }] })).toThrow(/reason/);
-    expect(() => parseConfig({ exceptions: [{ reason: 'because' }] })).toThrow(/package or an advisory/);
+    expect(() => parseConfig({ exceptions: [{ reason: 'because' }] })).toThrow(
+      /package or an advisory/,
+    );
   });
 });
 
