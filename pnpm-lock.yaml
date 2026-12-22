@@ -233,9 +233,9 @@ importers:
       '@depcheck/ingestion':
         specifier: workspace:^
         version: link:../ingestion
-      '@pandatix/js-cvss':
-        specifier: ^0.4.4
-        version: 0.4.4
+      ae-cvss-calculator:
+        specifier: ^1.0.13
+        version: 1.0.13
       yauzl:
         specifier: ^3.4.0
         version: 3.4.0
@@ -708,9 +708,6 @@ packages:
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
 
-  '@pandatix/js-cvss@0.4.4':
-    resolution: {integrity: sha512-hhBbQ7IKfoRoV3QKTP9hLKJT166/e0FkeiVSLZZIEVsO7DjxVmIWhJlPvbp+RXaM4w215xghtnXQv13Ebdlj/w==}
-
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
@@ -989,6 +986,9 @@ packages:
 
   abstract-logging@2.0.1:
     resolution: {integrity: sha512-2BjRTZxTPvheOvGbBslFSYOUkr+SjPtOnrLP33f+VIWLzezQpZcqVg7ja3L4dBXmzzgwT+a029jRx5PCi3JuiA==}
+
+  ae-cvss-calculator@1.0.13:
+    resolution: {integrity: sha512-QnPO1O5gZ/1NM+X4fbfqN/y5rImEZ8CSkbSk7Arv4RrmxPzxLXr9RSLmsQJykDtXFUXn9wHLxC0/fe/pO78t3w==}
 
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
@@ -2180,8 +2180,6 @@ snapshots:
 
   '@oxc-project/types@0.163.0': {}
 
-  '@pandatix/js-cvss@0.4.4': {}
-
   '@pinojs/redact@0.4.0': {}
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
@@ -2344,6 +2342,8 @@ snapshots:
   '@vitest/spy@5.1.2': {}
 
   abstract-logging@2.0.1: {}
+
+  ae-cvss-calculator@1.0.13: {}
 
   ajv-formats@3.0.1(ajv@8.20.0):
     optionalDependencies:

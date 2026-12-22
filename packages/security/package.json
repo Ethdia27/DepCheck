@@ -28,7 +28,7 @@
   "dependencies": {
     "@depcheck/core": "workspace:^",
     "@depcheck/ingestion": "workspace:^",
-    "@pandatix/js-cvss": "^0.4.4",
+    "ae-cvss-calculator": "^1.0.13",
     "yauzl": "^3.4.0"
   }
 }
