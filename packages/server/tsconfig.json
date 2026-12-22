@@ -33,6 +33,12 @@
     },
     {
       "path": "../health"
+    },
+    {
+      "path": "../sdk"
+    },
+    {
+      "path": "../scanner"
     }
   ]
 }

@@ -61,6 +61,8 @@ export const ProjectSchema = z.object({
   createdAt: timestamp,
   /** Files are kept so that the server can re-check them on a schedule. */
   scheduled: z.boolean(),
+  /** Only scans of this branch count as current. Null accepts every scan. */
+  defaultBranch: z.string().nullable(),
   hasPolicy: z.boolean(),
   latestScan: ScanSchema.nullable(),
 });
@@ -72,6 +74,7 @@ export const CreateProjectSchema = z.object({ name: ProjectNameSchema });
 export const UpdateProjectSchema = z.object({
   name: ProjectNameSchema.optional(),
   scheduled: z.boolean().optional(),
+  defaultBranch: z.string().min(1).max(300).nullable().optional(),
 });
 
 const ref = z.string().max(300);

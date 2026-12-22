@@ -119,8 +119,10 @@ export class DepCheckClient {
       this.#request<z.infer<typeof ProjectPageSchema>>('GET', '/projects', { query: { ...page } }),
     create: (name: string) => this.#request<Project>('POST', '/projects', { body: { name } }),
     get: (id: string) => this.#request<Project>('GET', `/projects/${id}`),
-    update: (id: string, change: { name?: string; scheduled?: boolean }) =>
-      this.#request<Project>('PATCH', `/projects/${id}`, { body: change }),
+    update: (
+      id: string,
+      change: { name?: string; scheduled?: boolean; defaultBranch?: string | null },
+    ) => this.#request<Project>('PATCH', `/projects/${id}`, { body: change }),
     delete: (id: string) => this.#request<void>('DELETE', `/projects/${id}`),
     scans: (id: string, page: PageOptions = {}) =>
       this.#request<z.infer<typeof ScanPageSchema>>('GET', `/projects/${id}/scans`, {

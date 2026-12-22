@@ -110,4 +110,10 @@ describe('lockfiles written by real package managers', () => {
       scope: 'production',
     });
   });
+
+  it('finds the project when asked for a file that a generated one stands in for', () => {
+    const files = new DirectoryFiles(fixture('maven'));
+    expect(scanFiles(files, { only: 'pom.xml' }).projects).toHaveLength(1);
+    expect(scanFiles(files, { only: 'missing/pom.xml' }).projects).toHaveLength(0);
+  });
 });

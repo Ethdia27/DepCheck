@@ -31,7 +31,7 @@ export function explain(report: ScanReport, query: string, color: boolean): stri
     const { health } = d;
     lines.push(
       c.bold(`${d.name}@${d.version}`),
-      `  via ${d.path.map((p) => p.replace(/^(project|\w+):/, '')).join(' › ')}`,
+      `  via ${[report.project.name, ...d.path.slice(1).map((p) => p.slice(p.indexOf(':') + 1))].join(' › ')}`,
       `  score ${health.overall ?? 'unavailable'}, ${health.confidenceLevel} confidence (${Math.round(health.confidence * 100)}% of evidence available)`,
       ...health.adjustments.map((a) => `  limited to ${a.cap}: ${clean(a.reason)}`),
     );

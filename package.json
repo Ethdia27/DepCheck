@@ -11,6 +11,7 @@
     "build": "tsc -b && pnpm -r --if-present run bundle",
     "typecheck": "tsc -b",
     "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
     "test:perf": "vitest run --project perf",
     "test:live": "DEPCHECK_LIVE=1 vitest run --project live",
     "lint": "biome check .",

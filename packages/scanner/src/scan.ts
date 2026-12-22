@@ -134,9 +134,19 @@ export function scanFiles(files: ProjectFiles, options: ScanFilesOptions = {}): 
         p.files.some((f) => lockedDirectories.has(`maven:${directoryOf(f.path)}`))
       ),
   );
-  const { only } = options;
-  return {
-    projects: only ? visible.filter((p) => p.files.some((f) => f.path === only)) : visible,
-    warnings,
-  };
+  return { projects: options.only ? belongingTo(options.only, visible) : visible, warnings };
+}
+
+/**
+ * Projects that read the file, or else projects of the same ecosystem in its
+ * directory: a manifest can be represented by a generated file next to it.
+ */
+function belongingTo(file: string, projects: ParsedProject[]): ParsedProject[] {
+  const readers = projects.filter((p) => p.files.some((f) => f.path === file));
+  if (readers.length > 0) return readers;
+  const ecosystem = parsers.find((p) => p.matches(basenameOf(file)))?.ecosystem;
+  return projects.filter(
+    (p) =>
+      p.ecosystem === ecosystem && p.files.some((f) => directoryOf(f.path) === directoryOf(file)),
+  );
 }

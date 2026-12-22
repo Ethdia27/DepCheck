@@ -20,7 +20,9 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.tsbuildinfo"
+    "!dist/**/*.tsbuildinfo",
+    "drizzle",
+    "public"
   ],
   "publishConfig": {
     "access": "public"
@@ -34,6 +36,8 @@
     "@depcheck/policy": "workspace:^",
     "@depcheck/registries": "workspace:^",
     "@depcheck/reporters": "workspace:^",
+    "@depcheck/scanner": "workspace:^",
+    "@depcheck/sdk": "workspace:^",
     "@depcheck/security": "workspace:^",
     "@fastify/cookie": "^11.1.6",
     "@fastify/helmet": "^13.2.1",
@@ -46,6 +50,18 @@
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^6.2.0",
     "pg": "^8.23.1",
+    "undici": "^8.14.1",
     "zod": "^4.6.7"
+  },
+  "bin": {
+    "depcheck-server": "./dist/main.js"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "drizzle-kit": "^0.31.0"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "start": "node dist/main.js"
   }
 }

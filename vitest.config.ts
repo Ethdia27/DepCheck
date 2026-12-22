@@ -22,7 +22,16 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['packages/*/test/**/*.test.ts'],
-          exclude: ['**/*.live.test.ts', '**/*.perf.test.ts', '**/node_modules/**'],
+          exclude: ['**/*.{live,perf,integration}.test.ts', '**/node_modules/**'],
+        },
+      },
+      {
+        // Needs PostgreSQL and Redis; see CONTRIBUTING.md.
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['packages/*/test/**/*.integration.test.ts'],
+          testTimeout: 30_000,
         },
       },
       {
