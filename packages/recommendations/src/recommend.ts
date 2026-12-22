@@ -161,8 +161,35 @@ export function recommend(input: RecommendationInput): Recommendation[] {
     });
   }
 
+  // One upgrade of a direct dependency often repairs several nested packages.
+  const nested = new Map<string, UpgradeTarget[]>();
+  const own = new Map<string, UpgradeTarget>();
   for (const target of input.targets) {
-    if (!covered.has(target.dependency)) addUpgrade(input, byKey, target, add);
+    if (covered.has(target.dependency)) continue;
+    const chain = input.chains.get(target.dependency);
+    if (chain?.kind !== 'chain') own.set(target.dependency, target);
+    // Routine updates are only worth a line when they are easy to act on.
+    else if (target.reason === 'security') {
+      const moves = directMoves(chain)
+        .map((s) => `${s.dependency}>${s.to}`)
+        .sort()
+        .join('|');
+      nested.set(moves, [...(nested.get(moves) ?? []), target]);
+    }
+  }
+  for (const group of nested.values()) {
+    const moves = directMoves(input.chains.get(group[0]!.dependency)!);
+    const parent = moves.length === 1 ? own.get(moves[0]!.dependency) : undefined;
+    if (parent && (parent.reason === 'outdated' || moves[0]!.to === parent.to)) {
+      own.delete(parent.dependency);
+    }
+    if (parent?.reason === 'security' && moves[0]!.to === parent.to) {
+      add(describeUpgrade(input, byKey, parent, group));
+    } else addParentUpgrade(input, byKey, moves, group, add);
+  }
+  for (const target of own.values()) {
+    const blocked = input.chains.get(target.dependency)?.kind === 'blocked';
+    if (target.reason === 'security' || !blocked) add(describeUpgrade(input, byKey, target));
   }
 
   for (const { dependency: d, findings } of replaceable(input)) {
@@ -243,106 +270,173 @@ function exclusiveDependencies(input: AnalysisInput, key: string): number {
     .filter((e) => input.graph.dependentsOf(e.to).every((p) => p.from === key)).length;
 }
 
-function addUpgrade(
+const directMoves = (chain: UpgradeChain): ChainStep[] => {
+  const direct = chain.steps.filter((s) => s.direct);
+  return direct.length > 0 ? direct : chain.steps.slice(0, 1);
+};
+
+/** Advisories that the suggested versions do not get rid of. */
+function leftover(targets: UpgradeTarget[]): string {
+  const affected = targets.filter((t) => t.remaining.length > 0);
+  if (affected.length === 0) return '';
+  const items = affected.map(
+    (t) => `${list(t.remaining.map((v) => v.id))} in ${nameOf(t.dependency)} ${t.to}`,
+  );
+  return ` This does not resolve everything: ${items.join('; ')} would remain.`;
+}
+
+const nameOf = (key: string): string => key.slice(key.indexOf(':') + 1, key.lastIndexOf('@'));
+
+/** Why a target is worth moving to, stated as evidence. */
+function targetEvidence(input: RecommendationInput, target: UpgradeTarget): Evidence[] {
+  const name = nameOf(target.dependency);
+  return [
+    ...target.fixes.map((v) => ({
+      statement: `${v.id} (${v.severity}) is fixed in ${name} ${v.recommendedVersion ?? target.to}`,
+      value: v.recommendedVersion,
+      ...(v.sources[0] ? { provenance: v.sources[0] } : {}),
+    })),
+    {
+      statement: target.verified
+        ? target.remaining.length === 0
+          ? `No advisory applies to ${name} ${target.to}`
+          : `${plural(target.remaining.length, 'advisory')} still apply to ${name} ${target.to}: ${list(target.remaining.map((v) => v.id))}`
+        : `${name} ${target.to} could not be checked for advisories`,
+      provenance: derivedProvenance(input.now.toISOString()),
+    },
+  ];
+}
+
+/** Findings that disappear once the target version is installed. */
+function resolvedFindings(input: RecommendationInput, target: UpgradeTarget): string[] {
+  const latest = input.dependencies.find((d) => d.key === target.dependency)?.latest;
+  return input.findings
+    .filter(
+      (f) =>
+        f.dependency === target.dependency &&
+        ((f.type === 'vulnerability' && target.fixes.some((v) => v.id === f.subject)) ||
+          (f.type === 'outdated' && target.to === latest) ||
+          f.type === 'yanked' ||
+          (f.type === 'deprecated' && f.severity === 'low')),
+    )
+    .map((f) => f.id);
+}
+
+function addParentUpgrade(
+  input: RecommendationInput,
+  byKey: Map<string, DependencyReport>,
+  moves: ChainStep[],
+  group: UpgradeTarget[],
+  add: (draft: Draft) => void,
+): void {
+  const first = byKey.get(moves[0]!.dependency)!;
+  const names = group.map((t) => byKey.get(t.dependency)!.name);
+  const devOnly = group.every((t) => byKey.get(t.dependency)!.devOnly);
+  const chains = group.map((t) => input.chains.get(t.dependency)!);
+  add({
+    type: 'parent-upgrade',
+    subject: moves.map((s) => s.to).join(','),
+    priority: securityPriority(
+      group.flatMap((t) => t.fixes),
+      devOnly,
+    ),
+    dependency: first.key,
+    from: first.version,
+    to: moves[0]!.to,
+    title: `Upgrade ${list(
+      moves.map((s) => `${s.name} to ${s.to}`),
+      3,
+    )} to fix ${list(names, 3)}`,
+    rationale: `Fixes ${list(group.flatMap((t) => t.fixes.map((v) => v.id)))}. The installed releases hold ${list(names, 3)} back; these accept the fixed versions.${leftover(group)}`,
+    steps: mergeSteps(chains),
+    breaking: worst(moves.map((s) => breakingRisk(first.ecosystem, s.from, s.to))),
+    resolves: group.flatMap((t) => resolvedFindings(input, t)),
+    confidence:
+      group.every((t) => t.verified) && chains.every((c) => !c.uncertain) ? 'high' : 'medium',
+    evidence: group.flatMap((t) => targetEvidence(input, t)) as [Evidence, ...Evidence[]],
+  });
+}
+
+function mergeSteps(chains: UpgradeChain[]): string[] {
+  const steps = chains.flatMap((c) => c.steps);
+  return [
+    ...new Set([
+      ...steps.filter((s) => s.direct).map(describeStep),
+      ...steps.filter((s) => !s.direct).map(describeStep),
+    ]),
+  ];
+}
+
+function describeUpgrade(
   input: RecommendationInput,
   byKey: Map<string, DependencyReport>,
   target: UpgradeTarget,
-  add: (draft: Draft) => void,
-): void {
+  /** Nested packages that the same step repairs. */
+  nested: UpgradeTarget[] = [],
+): Draft {
   const d = byKey.get(target.dependency)!;
   const chain = input.chains.get(d.key);
-  const security = target.reason === 'security';
-  // Routine updates are only worth a line when they are easy to act on.
-  if (!security && (chain?.kind === 'chain' || chain?.kind === 'blocked')) return;
+  const fixes = [target, ...nested].flatMap((t) => t.fixes);
+  const security = fixes.length > 0;
 
   const { to } = target;
   const manager = input.packageManagers.get(d.key) ?? d.ecosystem;
   const label = `${d.name} ${d.version} → ${to}`;
   const profile = input.profiles.get(packageKey(d));
   const published = findVersion(profile, to)?.publishedAt;
-  const resolves = input.findings
-    .filter(
-      (f) =>
-        f.dependency === d.key &&
-        ((f.type === 'vulnerability' && target.fixes.some((v) => v.id === f.subject)) ||
-          (f.type === 'outdated' && to === d.latest) ||
-          f.type === 'yanked' ||
-          (f.type === 'deprecated' && f.severity === 'low')),
-    )
-    .map((f) => f.id);
 
-  const evidence: Evidence[] = target.fixes.map((v) => ({
-    statement: `${v.id} (${v.severity}) is fixed in ${v.recommendedVersion ?? to}`,
-    value: v.recommendedVersion,
-    ...(v.sources[0] ? { provenance: v.sources[0] } : {}),
-  }));
+  const evidence = [target, ...nested].flatMap((t) => targetEvidence(input, t));
   if (published && profile?.versions) {
     evidence.push({
-      statement: `${to} was published ${formatAge(Math.max(0, daysBetween(published, input.now)))} ago`,
+      statement: `${d.name} ${to} was published ${formatAge(Math.max(0, daysBetween(published, input.now)))} ago`,
       value: published,
       provenance: profile.versions.provenance,
     });
   }
-  const provenance = derivedProvenance(input.now.toISOString());
-  evidence.push({
-    statement: target.verified
-      ? target.remaining.length === 0
-        ? `No advisory applies to ${to}`
-        : `${plural(target.remaining.length, 'advisory')} still apply to ${to}: ${list(target.remaining.map((v) => v.id))}`
-      : `${to} could not be checked for advisories`,
-    provenance,
-  });
-
+  const nestedNames = nested.map((t) => byKey.get(t.dependency)!.name);
   const why = security
-    ? `Fixes ${list(target.fixes.map((v) => v.id))}.${
-        target.remaining.length > 0
-          ? ` No available version is free of advisories; ${list(target.remaining.map((v) => v.id))} would remain.`
+    ? `Fixes ${list(fixes.map((v) => v.id))}.${
+        nested.length > 0
+          ? ` This includes advisories in ${list(nestedNames)}, which ${d.name} brings in.`
           : ''
-      }`
+      }${leftover([target, ...nested])}`
     : `${to} is the newest ${to === d.latest ? 'release' : 'release on the current compatibility line'}.`;
   const base = {
     dependency: d.key,
     from: d.version,
     to,
-    priority: security ? securityPriority(target.fixes, d.devOnly) : ('low' as const),
-    resolves,
+    priority: security
+      ? securityPriority(
+          fixes,
+          [target, ...nested].every((t) => byKey.get(t.dependency)!.devOnly),
+        )
+      : ('low' as const),
+    resolves: [target, ...nested].flatMap((t) => resolvedFindings(input, t)),
     evidence: evidence as [Evidence, ...Evidence[]],
-    confidence: (!target.verified || chain?.uncertain || !chain
-      ? 'medium'
-      : 'high') as Recommendation['confidence'],
+    confidence: (chain && !chain.uncertain && [target, ...nested].every((t) => t.verified)
+      ? 'high'
+      : 'medium') as Recommendation['confidence'],
   };
   const own = breakingRisk(d.ecosystem, d.version, to);
+  const follow = mergeSteps(nested.map((t) => input.chains.get(t.dependency)!)).filter((s) =>
+    s.startsWith('Then'),
+  );
 
   switch (chain?.kind) {
     case 'refresh':
-      return add({
+      return {
         ...base,
         type: 'refresh-lockfile',
         title: `Update ${label} in the lockfile`,
         rationale: `${why} Every requirement in the tree already allows this version.`,
-        steps: [`Refresh ${d.name} to ${to} or newer`],
+        steps: [`Refresh ${d.name} to ${to} or newer`, ...follow],
         breaking: own,
-      });
-    case 'chain': {
-      const direct = chain.steps.filter((s) => s.direct);
-      const moves = direct.length > 0 ? direct : chain.steps.slice(0, 1);
-      return add({
-        ...base,
-        type: 'parent-upgrade',
-        title: `Upgrade ${list(
-          moves.map((s) => `${s.name} to ${s.to}`),
-          3,
-        )} to get ${d.name} ${to}`,
-        rationale: `${why} The installed parents hold ${d.name} back; these releases accept the fixed version.`,
-        steps: chain.steps.map(describeStep),
-        breaking: worst(moves.map((s) => breakingRisk(d.ecosystem, s.from, s.to))),
-      });
-    }
+      };
     case 'blocked': {
       const parent = byKey.get(chain.blockedBy!.dependency);
       const held = `${parent?.name}@${parent?.version} requires ${d.name} ${chain.blockedBy!.range}, and no newer release of it was found that accepts ${to}.`;
       const instructions = overrideInstructions(manager, d.name, to);
-      return add({
+      return {
         ...base,
         type: 'override',
         title: instructions
@@ -356,17 +450,17 @@ function addUpgrade(
         steps: [instructions ?? `Follow up with the maintainers of ${parent?.name}`],
         breaking: own === 'unlikely' ? 'possible' : own,
         confidence: 'medium',
-      });
+      };
     }
     default:
-      return add({
+      return {
         ...base,
         type: 'upgrade',
         title: `Upgrade ${label}`,
         rationale: why,
-        steps: [`Change the requirement for ${d.name} to ${to}`],
+        steps: [`Change the requirement for ${d.name} to ${to}`, ...follow],
         breaking: own,
-      });
+      };
   }
 }
 

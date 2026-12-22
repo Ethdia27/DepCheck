@@ -258,6 +258,7 @@ export const ReportSummarySchema = z.object({
   }),
   vulnerableDependencies: z.number().int(),
   malicious: z.number().int(),
+  /** Direct dependencies with a newer release. */
   outdated: z.number().int(),
   deprecated: z.number().int(),
   unmaintained: z.number().int(),

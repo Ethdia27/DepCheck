@@ -1,12 +1,16 @@
 import {
   getEcosystem,
+  isCompatibleUpgrade,
+  mapConcurrent,
+  maxVersion,
   type PackageVersionRef,
   packageKey,
   severityRank,
   type Vulnerability,
   versionKey,
 } from '@depcheck/core';
-import type { AnalysisInput } from './input.js';
+import { ChainPlanner, type UpgradeChain } from './chain.js';
+import type { AnalysisInput, RequirementLookup } from './input.js';
 
 /** The version a dependency should move to, and what that achieves. */
 export interface UpgradeTarget {
@@ -76,10 +80,15 @@ const burden = (vulnerabilities: readonly Vulnerability[]): number =>
     0,
   );
 
+export interface CandidateAdvisories {
+  vulnerabilities: readonly Vulnerability[];
+  checked: ReadonlySet<string>;
+}
+
 /** Picks the smallest step that removes the most risk. */
 export function chooseTargets(
   input: AnalysisInput,
-  advisories: { vulnerabilities: readonly Vulnerability[]; checked: ReadonlySet<string> },
+  advisories: CandidateAdvisories,
 ): UpgradeTarget[] {
   const affected = byDependency(input.vulnerabilities);
   const known = byDependency(advisories.vulnerabilities);
@@ -108,4 +117,89 @@ export function chooseTargets(
     });
   }
   return targets;
+}
+
+/** Runs versions that are not installed through the advisory sources. */
+export type AdvisoryCheck = (refs: PackageVersionRef[]) => Promise<CandidateAdvisories>;
+
+export interface UpgradeAdvice {
+  targets: UpgradeTarget[];
+  /** How to get to each target, by dependency key. */
+  chains: Map<string, UpgradeChain>;
+}
+
+/**
+ * Decides on versions and routes. A direct dependency gets a single target:
+ * nested packages may need a newer release of it than its own advisories do,
+ * and nested packages in turn go along with a move that is needed anyway.
+ */
+export async function planUpgrades(
+  input: AnalysisInput,
+  check: AdvisoryCheck,
+  lookup: RequirementLookup,
+): Promise<UpgradeAdvice> {
+  const advisories = await check(upgradeCandidates(input));
+  const planner = new ChainPlanner(input, lookup);
+  const targets = new Map(chooseTargets(input, advisories).map((t) => [t.dependency, t]));
+  const chains = new Map<string, UpgradeChain>();
+  const plan = (wanted: UpgradeTarget[]) =>
+    mapConcurrent(wanted, 8, async (t) => {
+      const ownOnly = t.reason === 'outdated';
+      chains.set(t.dependency, await planner.plan(t.dependency, t.to, { ownOnly }));
+    });
+  await plan([...targets.values()]);
+
+  const byKey = new Map(input.dependencies.map((d) => [d.key, d]));
+  const known = byDependency(advisories.vulnerabilities);
+  const security = [...targets.values()].filter((t) => t.reason === 'security');
+  const needed = new Map<string, Set<string>>();
+  for (const { dependency } of security) {
+    for (const step of chains.get(dependency)!.steps) {
+      if (!step.direct || step.dependency === dependency) continue;
+      needed.set(step.dependency, (needed.get(step.dependency) ?? new Set()).add(step.to));
+    }
+  }
+  for (const [key, versions] of needed) {
+    const target = targets.get(key);
+    const d = byKey.get(key)!;
+    if (!target) continue;
+    const { versioning } = getEcosystem(d.ecosystem);
+    const compatible = [...versions].filter((v) => isCompatibleUpgrade(versioning, d.version, v));
+    const to = maxVersion(versioning, compatible.length > 0 ? compatible : versions)!;
+    if (versioning.compare(to, target.to) <= 0) continue;
+    const candidate = versionKey({ ...d, version: to });
+    const remaining = known.get(candidate) ?? [];
+    if (burden(remaining) > burden(target.remaining)) continue;
+    targets.set(key, { ...target, to, remaining, verified: advisories.checked.has(candidate) });
+  }
+  for (const t of targets.values()) {
+    if (t.reason === 'security' || needed.has(t.dependency)) planner.prefer(t.dependency, t.to);
+  }
+  await plan([...targets.values()]);
+
+  // Routes can end at a newer version than planned, which needs its own check.
+  const moved = [...targets.values()].flatMap((target) => {
+    const to = chains.get(target.dependency)!.steps.at(-1)!.to;
+    return to === target.to
+      ? []
+      : [{ target, ref: { ...byKey.get(target.dependency)!, version: to } }];
+  });
+  if (moved.length > 0) {
+    const again = await check(
+      moved.map(({ ref: { ecosystem, name, version } }) => ({ ecosystem, name, version })),
+    );
+    const found = byDependency(again.vulnerabilities);
+    for (const { target, ref } of moved) {
+      const remaining = found.get(versionKey(ref)) ?? [];
+      const left = new Set(remaining.map((v) => v.id));
+      targets.set(target.dependency, {
+        ...target,
+        to: ref.version,
+        remaining,
+        fixes: target.fixes.filter((v) => !left.has(v.id)),
+        verified: again.checked.has(versionKey(ref)),
+      });
+    }
+  }
+  return { targets: [...targets.values()], chains };
 }

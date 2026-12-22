@@ -10,6 +10,7 @@ export function overrideInstructions(
     case 'pnpm':
       return `Add ${name}: ${version} under "overrides" in pnpm-workspace.yaml (or "pnpm.overrides" in package.json) and reinstall.`;
     case 'yarn':
+    case 'yarn-berry':
       return `Add "resolutions": { "${name}": "${version}" } to package.json and reinstall.`;
     case 'maven': {
       const [group, artifact] = name.split(':');

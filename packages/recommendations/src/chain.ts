@@ -1,4 +1,4 @@
-import { type DependencyReport, getEcosystem } from '@depcheck/core';
+import { type DependencyReport, getEcosystem, maxSatisfying, packageKey } from '@depcheck/core';
 import { planUpgrade, requirementAllows } from '@depcheck/graph';
 import type { AnalysisInput, RequirementLookup } from './input.js';
 
@@ -36,10 +36,12 @@ export class ChainPlanner {
   readonly #dependencies: Map<string, DependencyReport>;
   readonly #cache = new Map<string, ReturnType<RequirementLookup>>();
   readonly #maxDepth: number;
+  /** Versions that direct dependencies are going to move to anyway. */
+  readonly #planned = new Map<string, string>();
   #lookups: number;
 
   constructor(
-    private readonly input: Pick<AnalysisInput, 'graph' | 'dependencies'>,
+    private readonly input: Pick<AnalysisInput, 'graph' | 'dependencies' | 'profiles'>,
     private readonly lookup: RequirementLookup,
     options: ChainOptions = {},
   ) {
@@ -68,7 +70,31 @@ export class ChainPlanner {
     return { range: requirements.find((r) => normalizeName(r.name) === child)?.range ?? null };
   }
 
-  async plan(target: string, to: string): Promise<UpgradeChain> {
+  /** Makes chains go through `version` of a dependency whenever that works. */
+  prefer(dependency: string, version: string): void {
+    this.#planned.set(dependency, version);
+  }
+
+  /**
+   * With `ownOnly`, nested copies are left alone: enough for routine updates
+   * where the package manager can install several versions side by side.
+   */
+  async plan(
+    target: string,
+    to: string,
+    { ownOnly = false }: { ownOnly?: boolean } = {},
+  ): Promise<UpgradeChain> {
+    const ecosystem = target.slice(0, target.indexOf(':'));
+    const own = this.input.graph.dependentsOf(target).filter((e) => e.from.startsWith('project:'));
+    if (ownOnly && own.length > 0 && (ecosystem === 'npm' || ecosystem === 'cargo')) {
+      const d = this.#dependencies.get(target)!;
+      const allowed = own.every((e) => e.range && requirementAllows(ecosystem, e.range, to));
+      return {
+        kind: allowed ? 'refresh' : 'direct',
+        steps: [{ dependency: target, name: d.name, from: d.version, to, direct: true }],
+        uncertain: false,
+      };
+    }
     return this.#plan(target, to, 0, new Set());
   }
 
@@ -97,6 +123,7 @@ export class ChainPlanner {
     if (plan.kind !== 'parents') return { kind: plan.kind, steps: [step], uncertain };
 
     const steps = new Map<string, ChainStep>();
+    const { versioning } = getEcosystem(ecosystem);
     let doubtful = uncertain;
     for (const blocker of plan.blockers) {
       const parent = this.#dependencies.get(blocker.from);
@@ -110,7 +137,14 @@ export class ChainPlanner {
       if (depth >= this.#maxDepth || seen.has(parent.key)) return blocked;
       const release = await this.#acceptingRelease(parent, name, to);
       if (!release) return blocked;
-      const above = await this.#plan(parent.key, release, depth + 1, new Set([...seen, target]));
+      // The new parent may ask for something even newer than the fix.
+      if (versioning.compare(release.child, step.to) > 0) step.to = release.child;
+      const above = await this.#plan(
+        parent.key,
+        release.version,
+        depth + 1,
+        new Set([...seen, target]),
+      );
       if (above.kind === 'blocked') return { ...above, steps: [step] };
       doubtful ||= above.uncertain;
       for (const s of above.steps) steps.set(s.dependency, s);
@@ -119,21 +153,34 @@ export class ChainPlanner {
     return { kind: 'chain', steps: [...steps.values(), step], uncertain: doubtful };
   }
 
-  /** The closest release of `parent` that lets `child` reach `to`. */
+  /** The closest release of `parent` that brings in at least `to`. */
   async #acceptingRelease(
     parent: DependencyReport,
     child: string,
     to: string,
-  ): Promise<string | null> {
-    const { versioning } = getEcosystem(parent.ecosystem);
-    const options = [...new Set([parent.latestCompatible, parent.latest])].filter(
-      (v): v is string => v !== null && versioning.compare(v, parent.version) > 0,
-    );
+  ): Promise<{ version: string; child: string } | null> {
+    const { ecosystem } = parent;
+    const { versioning } = getEcosystem(ecosystem);
+    const options = [
+      ...new Set([this.#planned.get(parent.key) ?? null, parent.latestCompatible, parent.latest]),
+    ].filter((v): v is string => v !== null && versioning.compare(v, parent.version) > 0);
+    const published = (
+      this.input.profiles.get(packageKey({ ecosystem, name: child }))?.versions?.value ?? []
+    )
+      .filter((v) => !v.yanked && versioning.compare(v.version, to) >= 0)
+      .map((v) => v.version);
     for (const version of options) {
-      const found = await this.#requirement(parent.ecosystem, parent.name, version, child);
+      const found = await this.#requirement(ecosystem, parent.name, version, child);
       if (!found) continue;
-      if (found.range === null || requirementAllows(parent.ecosystem, found.range, to)) {
-        return version;
+      const { range } = found;
+      if (range === null) return { version, child: to };
+      const preferred = versioning.preferredVersion(range);
+      if (preferred !== null && versioning.isValid(preferred)) {
+        if (versioning.compare(preferred, to) >= 0) return { version, child: preferred };
+      } else if (requirementAllows(ecosystem, range, to)) return { version, child: to };
+      else {
+        const newer = maxSatisfying(versioning, published, range);
+        if (newer) return { version, child: newer };
       }
     }
     return null;

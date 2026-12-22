@@ -15,11 +15,11 @@ import {
 } from '@depcheck/core';
 import { DependencyGraph } from '@depcheck/graph';
 import {
+  type AdvisoryCheck,
   alternativeNames,
-  ChainPlanner,
-  chooseTargets,
   findAlternatives,
   overrideInstructions,
+  planUpgrades,
   type RecommendationInput,
   recommend,
   successorFromMessage,
@@ -162,17 +162,18 @@ async function analyse(spec: Spec) {
     ),
   ];
   const input = { dependencies, profiles, vulnerabilities, findings, graph, now };
-  const candidates = upgradeCandidates(input);
+  const candidates = upgradeCandidates(input).map((c) => `${c.name}@${c.version}`);
   const bad = spec.candidateAdvisories;
-  const targets = chooseTargets(input, {
-    checked: new Set(
-      bad === null ? [] : candidates.map((c) => `${c.ecosystem}:${c.name}@${c.version}`),
-    ),
-    vulnerabilities: Object.entries(bad ?? {}).map(([id, severity], i) =>
-      vuln(key(id), 90 + i, { fixed: null, severity }),
-    ),
-  });
-  const planner = new ChainPlanner(input, async (_e, name, version) => {
+  const check: AdvisoryCheck = async (refs) => {
+    const wanted = new Set(refs.map((c) => `${c.ecosystem}:${c.name}@${c.version}`));
+    return {
+      checked: bad === null ? new Set() : wanted,
+      vulnerabilities: Object.entries(bad ?? {})
+        .map(([id, severity], i) => vuln(key(id), 90 + i, { fixed: null, severity }))
+        .filter((v) => wanted.has(v.dependency)),
+    };
+  };
+  const advice = await planUpgrades(input, check, async (_e, name, version) => {
     const requires = spec.requires?.[`${name}@${version}`];
     return requires
       ? Object.entries(requires).map(
@@ -180,21 +181,15 @@ async function analyse(spec: Spec) {
         )
       : null;
   });
-  const chains = new Map(
-    await Promise.all(
-      targets.map(async (t) => [t.dependency, await planner.plan(t.dependency, t.to)] as const),
-    ),
-  );
   const recommendations = recommend({
     ...input,
-    targets,
-    chains,
+    ...advice,
     unused: [],
     packageManagers: new Map(nodes.map((n) => [n.key, ecosystem])),
     ...spec.extra,
   });
   for (const r of recommendations) RecommendationSchema.parse(r);
-  return { recommendations, input, candidates: candidates.map((c) => `${c.name}@${c.version}`) };
+  return { recommendations, input, candidates };
 }
 
 describe('security upgrades', () => {
@@ -216,7 +211,7 @@ describe('security upgrades', () => {
       requiresApproval: true,
     });
     expect(r!.resolves).toHaveLength(2);
-    expect(r!.evidence.map((e) => e.statement)).toContain('No advisory applies to 1.1.0');
+    expect(r!.evidence.map((e) => e.statement)).toContain('No advisory applies to a 1.1.0');
   });
 
   it('skips a fixed version that has problems of its own', async () => {
@@ -257,7 +252,7 @@ describe('security upgrades', () => {
       candidateAdvisories: null,
     });
     expect(r).toMatchObject({ to: '1.0.2', confidence: 'medium' });
-    expect(r!.evidence.at(-1)!.statement).toMatch(/could not be checked/);
+    expect(r!.evidence.map((e) => e.statement).join()).toMatch(/could not be checked/);
   });
 
   it('offers nothing when no fix exists', async () => {
@@ -306,7 +301,7 @@ describe('nested packages', () => {
     });
     expect(r).toMatchObject({
       type: 'parent-upgrade',
-      title: 'Upgrade p to 1.5.0 to get v 1.1.0',
+      title: 'Upgrade p to 1.5.0 to fix v',
       breaking: 'unlikely',
     });
     expect(r!.steps).toEqual([
@@ -326,6 +321,80 @@ describe('nested packages', () => {
       requires: { 'q@1.1.0': {}, 'p@1.5.0': { q: '1.0.0' }, 'p@2.0.0': {} },
     });
     expect(r).toMatchObject({ type: 'parent-upgrade', breaking: 'likely' });
+  });
+
+  it('gives one answer when a parent has advisories of its own', async () => {
+    const { recommendations } = await analyse({
+      packages: {
+        'p@1.0.0': ['1.0.0', '1.0.1', '1.5.0'],
+        'v@1.0.0': ['1.0.0', '1.1.0'],
+        'w@1.0.0': ['1.0.0', '1.1.0'],
+      },
+      edges: [
+        ['.', 'p@1.0.0', '1.0.0'],
+        ['p@1.0.0', 'v@1.0.0', '1.0.0'],
+        ['p@1.0.0', 'w@1.0.0', '1.0.0'],
+      ],
+      vulnerable: {
+        'p@1.0.0': [{ fixed: '1.0.1', severity: 'low' }],
+        'v@1.0.0': [{ fixed: '1.1.0' }],
+        'w@1.0.0': [{ fixed: '1.1.0' }],
+      },
+      requires: { 'p@1.5.0': { v: '^1.1.0', w: '^1.1.0' } },
+    });
+    expect(recommendations).toHaveLength(1);
+    expect(recommendations[0]).toMatchObject({
+      type: 'upgrade',
+      to: '1.5.0',
+      priority: 'high',
+      confidence: 'high',
+    });
+    expect(recommendations[0]!.resolves).toHaveLength(3);
+    expect(recommendations[0]!.steps).toHaveLength(3);
+  });
+
+  it('goes along with a major upgrade that is needed anyway', async () => {
+    const { recommendations } = await analyse({
+      packages: { 'p@1.0.0': ['1.0.0', '1.5.0', '2.0.0'], 'v@1.0.0': ['1.0.0', '1.1.0'] },
+      edges: [
+        ['.', 'p@1.0.0', '1.0.0'],
+        ['p@1.0.0', 'v@1.0.0', '1.0.0'],
+      ],
+      vulnerable: { 'p@1.0.0': [{ fixed: '2.0.0' }], 'v@1.0.0': [{ fixed: '1.1.0' }] },
+      requires: { 'p@1.5.0': { v: '^1.1.0' }, 'p@2.0.0': { v: '^1.1.0' } },
+    });
+    expect(recommendations.map((r) => [r.type, r.to, r.resolves.length])).toEqual([
+      ['upgrade', '2.0.0', 2],
+    ]);
+  });
+
+  it('accepts a parent that asks for something newer than the fix', async () => {
+    const {
+      recommendations: [r],
+    } = await analyse({
+      packages: { 'p@1.0.0': ['1.0.0', '1.5.0'], 'v@1.0.0': ['1.0.0', '1.1.0', '1.2.3'] },
+      edges: [
+        ['.', 'p@1.0.0', '1.0.0'],
+        ['p@1.0.0', 'v@1.0.0', '1.0.0'],
+      ],
+      vulnerable: { 'v@1.0.0': [{ fixed: '1.1.0' }] },
+      requires: { 'p@1.5.0': { v: '~1.2.0' } },
+    });
+    expect(r).toMatchObject({ type: 'parent-upgrade', confidence: 'high' });
+    expect(r!.steps[1]).toBe('Then refresh v 1.0.0 → 1.2.3');
+    expect(r!.evidence.at(-1)!.statement).toBe('No advisory applies to v 1.2.3');
+  });
+
+  it('does not let nested copies stand in the way of routine updates', async () => {
+    const { recommendations } = await analyse({
+      packages: { 'a@1.0.0': ['1.0.0', '1.1.0'], 'b@1.0.0': ['1.0.0'] },
+      edges: [
+        ['.', 'a@1.0.0', '1.0.0'],
+        ['.', 'b@1.0.0', '*'],
+        ['b@1.0.0', 'a@1.0.0', '1.0.0'],
+      ],
+    });
+    expect(recommendations.map((r) => [r.type, r.to])).toEqual([['upgrade', '1.1.0']]);
   });
 
   it('falls back to an override when parents are stuck', async () => {

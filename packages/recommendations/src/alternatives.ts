@@ -28,7 +28,7 @@ interface Manifest {
     }
   >;
 }
-type Url = string | { type: string; id: string };
+type Url = Parameters<typeof resolveDocUrl>[0];
 
 let manifests: [AlternativeSet['kind'], Manifest][] | undefined;
 function load(): [AlternativeSet['kind'], Manifest][] {

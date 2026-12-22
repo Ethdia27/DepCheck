@@ -283,7 +283,9 @@ function checkLicense(
   const { expression, declared, category, ids } = d.license;
   if (category === 'unknown') {
     // Do not blame a package for data we chose not to collect.
-    const uncollected = d.gaps.some((g) => g.field === 'license' && g.reason !== 'not-provided');
+    const uncollected = d.gaps.some(
+      (g) => (g.field === 'license' || g.field === 'registry') && g.reason !== 'not-provided',
+    );
     if (!uncollected) {
       add(
         rule.unknown,
