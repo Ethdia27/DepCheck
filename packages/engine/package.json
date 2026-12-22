@@ -1,0 +1,40 @@
+{
+  "name": "@depcheck/engine",
+  "version": "0.1.0",
+  "description": "The DepCheck analysis pipeline",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/engine"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@depcheck/core": "workspace:^",
+    "@depcheck/graph": "workspace:^",
+    "@depcheck/health": "workspace:^",
+    "@depcheck/ingestion": "workspace:^",
+    "@depcheck/policy": "workspace:^",
+    "@depcheck/recommendations": "workspace:^",
+    "@depcheck/registries": "workspace:^",
+    "@depcheck/scanner": "workspace:^",
+    "@depcheck/security": "workspace:^",
+    "jiti": "^2.7.0"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@depcheck/recommendations",
+  "version": "0.1.0",
+  "description": "Evidence-backed dependency recommendations for DepCheck",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/recommendations"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@depcheck/core": "workspace:^",
+    "@depcheck/graph": "workspace:^",
+    "module-replacements": "^3.5.0"
+  }
+}

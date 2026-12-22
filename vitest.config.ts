@@ -1,0 +1,37 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+// Tests run against source, so no build is needed between edits.
+const alias = readdirSync(new URL('./packages', import.meta.url)).map((name) => ({
+  find: new RegExp(`^@depcheck/${name}$`),
+  replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
+}));
+
+export default defineConfig({
+  resolve: { alias },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          include: ['packages/*/test/**/*.test.ts'],
+          exclude: ['**/*.live.test.ts', '**/*.perf.test.ts', '**/node_modules/**'],
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'perf', include: ['packages/*/test/**/*.perf.test.ts'], testTimeout: 60_000 },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'live',
+          include: ['packages/*/test/**/*.live.test.ts'],
+          testTimeout: 120_000,
+        },
+      },
+    ],
+  },
+});

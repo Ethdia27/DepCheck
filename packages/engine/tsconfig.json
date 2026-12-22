@@ -1,0 +1,40 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../ingestion"
+    },
+    {
+      "path": "../scanner"
+    },
+    {
+      "path": "../registries"
+    },
+    {
+      "path": "../security"
+    },
+    {
+      "path": "../graph"
+    },
+    {
+      "path": "../health"
+    },
+    {
+      "path": "../policy"
+    },
+    {
+      "path": "../recommendations"
+    }
+  ]
+}
