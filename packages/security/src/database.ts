@@ -136,8 +136,8 @@ export class OfflineDatabase {
           // One advisory can cover hundreds of packages; keep only this one's part.
           const text = JSON.stringify({ ...reduced, affected });
           const id = shardOf(name);
-          let shard = shards.get(id);
-          if (!shard) shards.set(id, (shard = new Map()));
+          const shard = shards.get(id) ?? new Map<string, string[]>();
+          shards.set(id, shard);
           const list = shard.get(name);
           if (list) list.push(text);
           else shard.set(name, [text]);

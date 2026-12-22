@@ -111,7 +111,6 @@ export const FINDING_TYPES = [
   'suspicious-release',
   'install-script',
   'non-registry-source',
-  'low-health',
 ] as const;
 export type FindingType = (typeof FINDING_TYPES)[number];
 

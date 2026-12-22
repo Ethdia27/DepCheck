@@ -172,12 +172,14 @@ describe('Maven resolution', () => {
     });
   });
 
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: a Maven property
+  const PROPERTY = '${a.v}';
   it('applies imported BOMs, root management and exclusions', async () => {
     const resolved = await resolve(
       `<dependencyManagement><dependencies>${dep('bom', '5', '<type>pom</type><scope>import</scope>')}${dep('deep', '3')}</dependencies></dependencyManagement>
        <dependencies>${dep('a')}${dep('x', '1', '<exclusions><exclusion><groupId>g</groupId><artifactId>noisy</artifactId></exclusion></exclusions>')}</dependencies>`,
       {
-        'bom@5': `<properties><a.v>4</a.v></properties><dependencyManagement><dependencies>${dep('a', '${a.v}')}${dep('deep', '1')}</dependencies></dependencyManagement>`,
+        'bom@5': `<properties><a.v>4</a.v></properties><dependencyManagement><dependencies>${dep('a', PROPERTY)}${dep('deep', '1')}</dependencies></dependencyManagement>`,
         'a@4': `<dependencies>${dep('deep', '2')}</dependencies>`,
         'deep@3': '',
         'x@1': `<dependencies>${dep('noisy', '1')}</dependencies>`,
