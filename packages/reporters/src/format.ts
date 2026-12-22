@@ -1,4 +1,4 @@
-import type { DependencyReport, ScanReport, Severity } from '@depcheck/core';
+import type { DependencyReport, ScanReport, Severity, SourceStatus } from '@depcheck/core';
 
 export const SEVERITY_LABELS: Record<Severity, string> = {
   critical: 'Critical',
@@ -30,13 +30,19 @@ export function incompleteSources(report: ScanReport) {
   return report.sources.filter((s) => s.status === 'failed' || s.status === 'partial');
 }
 
-/** Advisory sources that failed, which means that "no advisories" is unproven. */
-export function advisoryFailures(report: ScanReport) {
-  return report.sources.filter(
+/** Why "no advisories" is unproven: sources that failed and versions nobody knows. */
+export function advisoryGaps(
+  report: ScanReport,
+): Pick<SourceStatus, 'source' | 'status' | 'detail'>[] {
+  const failed = report.sources.filter(
     (s) =>
       /^osv|advisor|audit|vulnerabilit/.test(s.source) &&
       (s.status === 'failed' || (s.status === 'partial' && s.detail?.includes('not checked'))),
   );
+  const unresolved = report.snapshots.reduce((sum, s) => sum + s.unresolved.length, 0);
+  if (unresolved === 0) return failed;
+  const detail = `${plural(unresolved, 'requirement')} without a known version not checked`;
+  return [...failed, { source: 'unresolved requirements', status: 'partial', detail }];
 }
 
 /** Only web links may leave a report. */

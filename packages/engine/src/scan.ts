@@ -98,7 +98,7 @@ export async function scan(
     config,
   );
 
-  const ecosystems = new Set(inventory.snapshots.map((s) => s.ecosystem));
+  const ecosystems = new Set(registryDependencies.map((d) => d.ecosystem));
   const sources = sourceStatuses(context, ecosystems, security, endOfLife.errors);
   const used = new Set([
     ...sources.filter((s) => s.status !== 'failed' && s.status !== 'disabled').map((s) => s.source),
@@ -380,17 +380,20 @@ function sourceStatuses(
       detail: 'Answered from the offline database',
     });
   }
-  for (const failure of security.failures) {
-    const existing = statuses.get(failure.source);
-    statuses.set(failure.source, {
-      source: failure.source,
+  // Some sources ask for one package at a time and fail once for each.
+  for (const [source, failures] of Map.groupBy(security.failures, (f) => f.source)) {
+    const existing = statuses.get(source);
+    const { message } = failures[0]!;
+    const unchecked = new Set(failures.flatMap((f) => f.packages)).size;
+    statuses.set(source, {
+      source,
       requests: existing?.requests ?? 0,
       cacheHits: existing?.cacheHits ?? 0,
       status: existing?.status === 'partial' ? 'partial' : 'failed',
       detail:
-        failure.packages.length > 0
-          ? `${failure.message} (${failure.packages.length} packages not checked)`
-          : failure.message,
+        unchecked > 0
+          ? `${message} (${unchecked} ${unchecked === 1 ? 'package' : 'packages'} not checked)`
+          : message,
     });
   }
   const disabled: [boolean, string][] = [

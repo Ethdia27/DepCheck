@@ -264,6 +264,27 @@ describe('scan', () => {
     expect(report.policy.violations.filter((v) => v.rule === 'licenses')).toEqual([]);
   });
 
+  it('counts every package that a source could not check', async () => {
+    const report = await run(
+      new MemoryFiles({
+        'requirements.txt':
+          'alpha==1.0.0\n    # via beta\nbeta==2.0.0\n    # via gamma\ngamma==3.0.0\n    # via -r requirements.in\n',
+      }),
+      { config: { http: { offline: true } } },
+    );
+    const pypi = report.sources.find((s) => s.source === 'pypi-advisories')!;
+    expect(pypi.detail).toMatch(/\(3 packages not checked\)/);
+  });
+
+  it('does not claim that a source was asked when no version is known', async () => {
+    const report = await run(new MemoryFiles({ 'requirements.txt': 'alpha>=1' }), {
+      config: { http: { offline: true } },
+    });
+    expect(report.dependencies).toEqual([]);
+    expect(report.sources.filter((s) => s.status === 'ok')).toEqual([]);
+    expect(report.snapshots[0]!.unresolved[0]!.reason).toMatch(/offline/);
+  });
+
   it('never reports a clean bill of health when advisories could not be checked', async () => {
     const report = await run(project, {
       world: world({ 'https://api.osv.dev/': () => new Response('', { status: 500 }) }),

@@ -7,7 +7,7 @@ import {
   type Severity,
 } from '@depcheck/core';
 import {
-  advisoryFailures,
+  advisoryGaps,
   describePath,
   indexDependencies,
   plural,
@@ -88,7 +88,7 @@ export function renderHtml(report: ScanReport): string {
   const byKey = indexDependencies(report);
   const { summary, policy } = report;
   const totalAdvisories = Object.values(summary.vulnerabilities).reduce((a, b) => a + b, 0);
-  const unchecked = advisoryFailures(report);
+  const unchecked = advisoryGaps(report);
   const verdict = { pass: 'Policy passed', warn: 'Passed with warnings', fail: 'Policy failed' }[
     policy.status
   ];

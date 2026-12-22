@@ -252,6 +252,15 @@ describe('formats', () => {
     expect(renderMarkdown(failed)).toContain('could not be fully checked');
     expect(renderHtml(failed)).toContain('the check is incomplete');
     expect(renderTerminal(report([a1]), { color: false })).toContain('No known advisories');
+
+    const unresolved = report([a1]);
+    unresolved.snapshots[0]!.unresolved = [
+      { from: 'project:.', name: 'b', range: '^1', scope: 'production', reason: 'no lockfile' },
+    ];
+    expect(renderTerminal(unresolved, { color: false })).not.toContain('No known advisories');
+    expect(renderTerminal(unresolved, { color: false })).toContain('1 requirement without');
+    expect(renderMarkdown(unresolved)).toContain('could not be fully checked');
+    expect(renderHtml(unresolved)).toContain('the check is incomplete');
   });
 
   it('stays below the comment limit of GitHub', () => {

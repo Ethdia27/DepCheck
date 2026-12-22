@@ -6,7 +6,7 @@ import {
   SEVERITIES,
 } from '@depcheck/core';
 import {
-  advisoryFailures,
+  advisoryGaps,
   describePath,
   incompleteSources,
   indexDependencies,
@@ -78,7 +78,7 @@ export function renderMarkdown(report: ScanReport, options: MarkdownOptions = {}
     ),
   ];
 
-  const unchecked = advisoryFailures(report);
+  const unchecked = advisoryGaps(report);
   if (unchecked.length > 0) {
     lines.push(
       '> [!WARNING]',

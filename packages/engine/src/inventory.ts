@@ -47,7 +47,7 @@ export async function takeInventory(
       } finally {
         onProgress({ stage: 'resolve', completed: ++resolved, total: open.length });
       }
-      return listUnresolved(project, wanted);
+      return listUnresolved(project, wanted, config.http.offline);
     }),
   );
 
@@ -79,6 +79,7 @@ export async function takeInventory(
 function listUnresolved(
   project: DependencySnapshot & { requirements?: { from: string; name: string; range: string }[] },
   attempted: boolean,
+  offline: boolean,
 ): DependencySnapshot {
   const requirements = (project.requirements ?? []) as DependencySnapshot['unresolved'];
   return {
@@ -92,7 +93,9 @@ function listUnresolved(
         scope,
         reason: attempted
           ? 'the registry could not be queried'
-          : 'there is no lockfile and resolution is disabled',
+          : offline
+            ? 'there is no lockfile, and versions cannot be looked up offline'
+            : 'there is no lockfile and resolution is disabled',
       })),
     ],
   };

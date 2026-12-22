@@ -1,7 +1,7 @@
 import { type ScanReport, SEVERITIES, type Severity } from '@depcheck/core';
 import pc from 'picocolors';
 import {
-  advisoryFailures,
+  advisoryGaps,
   describePath,
   incompleteSources,
   indexDependencies,
@@ -53,7 +53,7 @@ export function renderTerminal(report: ScanReport, options: TerminalOptions = {}
     );
   }
 
-  const unchecked = advisoryFailures(report);
+  const unchecked = advisoryGaps(report);
   if (unchecked.length > 0) {
     lines.push('', c.yellow('Advisories could not be fully checked, so results may be missing:'));
     for (const s of unchecked) lines.push(`  ${s.source}: ${clean(s.detail ?? s.status)}`);
