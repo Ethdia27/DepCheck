@@ -104,4 +104,5 @@ nothing until it is enabled:
    and, if enabled, the packages.
 
 If no changesets are pending and the current version has no tag, that version is
-released with the next push to `main`.
+released with the next push to `main`, or with **Actions → Release → Run
+workflow**.

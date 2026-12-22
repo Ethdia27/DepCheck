@@ -14,8 +14,8 @@ jobs:
       - uses: Ethdia27/DepCheck@main
 ```
 
-There is no tagged release yet, so the examples use `main`. Pin a commit if you
-depend on it. [examples/workflows](../examples/workflows) has complete files.
+The examples use `main`. Pin a [release](https://github.com/Ethdia27/DepCheck/releases),
+once there is one, or a commit if you depend on it. [examples/workflows](../examples/workflows) has complete files.
 
 ## Pull requests
 

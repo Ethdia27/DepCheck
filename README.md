@@ -24,9 +24,10 @@ It reads projects that use **npm, pnpm, Yarn, PyPI, Cargo, Maven and NuGet**.
 See [supported ecosystems](docs/ecosystems.md) for the exact files.
 
 > [!NOTE]
-> There is no release yet. Until there is one, use the action from `main` and
-> build the images or the command line from source, as shown below. The npm
-> package named `depcheck` is an unrelated project.
+> Until the first [release](https://github.com/Ethdia27/DepCheck/releases) is
+> out, use the action from `main` and build the images or the command line from
+> source, as shown below. The npm package named `depcheck` is an unrelated
+> project.
 
 ## Check pull requests
 
