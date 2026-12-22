@@ -27,6 +27,9 @@ const SKIPPED_DIRECTORIES = new Set([
   'coverage',
 ]);
 
+/** Hidden directories that hold project files rather than tool state. */
+const CONFIG_DIRECTORIES = new Set(['.github', '.storybook', '.config']);
+
 /** Compiles a glob supporting `**`, `*` and `?` into a regular expression. */
 export function globToRegExp(glob: string): RegExp {
   let source = '';
@@ -87,7 +90,8 @@ export class DirectoryFiles implements ProjectFiles {
       if (matchesAny(file, this.#exclude)) continue;
       // Symbolic links are not followed: they can loop or leave the project.
       if (entry.isDirectory()) {
-        if (entry.name.startsWith('.') || SKIPPED_DIRECTORIES.has(entry.name)) continue;
+        const hidden = entry.name.startsWith('.') && !CONFIG_DIRECTORIES.has(entry.name);
+        if (hidden || SKIPPED_DIRECTORIES.has(entry.name)) continue;
         found.push(...this.#walk(file));
       } else if (entry.isFile()) {
         found.push(file);
