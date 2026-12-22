@@ -1,0 +1,32 @@
+name: Wrong or missing result
+description: An advisory, licence, score, version or recommendation is not right
+labels: [bug]
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: npm:lodash@4.17.20
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What does DepCheck say?
+      description: The output of "depcheck explain <package>" is ideal, because it lists the sources.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What is right, and how do you know?
+      description: A link to the advisory, the registry or the repository helps most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DepCheck version or commit
+    validations:
+      required: true

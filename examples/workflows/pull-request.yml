@@ -1,0 +1,18 @@
+# Copy to .github/workflows/depcheck.yml. Comments on pull requests that change
+# dependencies, and fails those that introduce a policy violation.
+name: Dependencies
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  depcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Pin a commit in real projects.
+      - uses: Ethdia27/DepCheck@main

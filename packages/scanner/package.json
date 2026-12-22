@@ -1,0 +1,34 @@
+{
+  "name": "@depcheck/scanner",
+  "version": "0.1.0",
+  "description": "Manifest and lockfile parsers for DepCheck",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/scanner"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@depcheck/core": "workspace:^",
+    "fast-xml-parser": "^5.12.1",
+    "js-yaml": "^5.6.1",
+    "smol-toml": "^1.9.1"
+  }
+}

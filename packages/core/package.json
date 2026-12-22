@@ -1,0 +1,35 @@
+{
+  "name": "@depcheck/core",
+  "version": "0.1.0",
+  "description": "Domain types, report schema, configuration and version semantics for DepCheck",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/core"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@renovatebot/pep440": "^6.0.1",
+    "semver": "^7.8.6",
+    "spdx-correct": "^4.0.0",
+    "spdx-expression-parse": "^5.0.0",
+    "zod": "^4.6.7"
+  }
+}

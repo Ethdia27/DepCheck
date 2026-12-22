@@ -1,0 +1,30 @@
+# Copy to .github/workflows/depcheck-nightly.yml. New advisories appear without
+# any commit, so check the default branch every night. Results go to GitHub code
+# scanning and to a DepCheck server.
+name: Dependencies (nightly)
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  depcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Pin commits in real projects.
+      - uses: Ethdia27/DepCheck@main
+        id: depcheck
+        with:
+          server-url: ${{ vars.DEPCHECK_SERVER_URL }}
+          server-token: ${{ secrets.DEPCHECK_TOKEN }}
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && steps.depcheck.outputs.sarif
+        with:
+          sarif_file: ${{ steps.depcheck.outputs.sarif }}
+          category: depcheck

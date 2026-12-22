@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+!.env.example
+.depcheck/
+depcheck-report.*
+*.log
+.DS_Store
+# The GitHub Action must ship its bundle.
+!packages/github/dist-action/
+# Built by @depcheck/dashboard.
+packages/server/public/

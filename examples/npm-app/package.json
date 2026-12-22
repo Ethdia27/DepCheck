@@ -1,0 +1,15 @@
+{
+  "name": "example-npm-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Outdated on purpose. Do not copy these versions.",
+  "license": "MIT",
+  "dependencies": {
+    "express": "4.17.1",
+    "lodash": "4.17.20",
+    "request": "^2.88.2"
+  },
+  "devDependencies": {
+    "mocha": "^9.2.2"
+  }
+}

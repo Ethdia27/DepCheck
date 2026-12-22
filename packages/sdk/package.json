@@ -1,0 +1,39 @@
+{
+  "name": "@depcheck/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for DepCheck: local scans and the REST API client",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/sdk"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@depcheck/core": "workspace:^",
+    "@depcheck/engine": "workspace:^",
+    "@depcheck/reporters": "workspace:^",
+    "@depcheck/scanner": "workspace:^",
+    "zod": "^4.6.7"
+  }
+}

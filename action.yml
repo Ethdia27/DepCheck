@@ -1,0 +1,58 @@
+name: DepCheck
+description: Check dependencies for vulnerabilities, health, licences and policy violations
+author: DepCheck contributors
+branding:
+  icon: git-merge
+  color: blue
+
+inputs:
+  path:
+    description: Directory, manifest or lockfile to check
+    default: "."
+  config:
+    description: Configuration file. Defaults to depcheck.config.* next to the project. Pull requests are judged by the version on their base branch.
+  scope:
+    description: What counts in pull requests. "changes" ignores problems that existed before; "all" does not.
+    default: changes
+  fail-on:
+    description: Policy level that fails the step (error, warn or never)
+    default: error
+  comment:
+    description: Comment on pull requests when dependencies changed ("changes"), "always" or "never". Needs pull-requests write permission.
+    default: changes
+  annotations:
+    description: Annotate manifests with policy violations
+    default: "true"
+  github-token:
+    description: Reads repository activity and writes the comment
+    default: ${{ github.token }}
+  server-url:
+    description: DepCheck server that receives the report. Pull requests are not uploaded.
+  server-token:
+    description: Token of that server with the writer role
+  project:
+    description: Project name on the server and in the comment. Set it when a workflow uses this action several times.
+
+outputs:
+  status:
+    description: pass, warn or fail, before fail-on is applied
+  violations:
+    description: Number of policy errors and warnings that count
+  advisories:
+    description: Number of known advisories in all dependencies
+  health-score:
+    description: Mean health of direct dependencies (0-100), empty without enough data
+  report-directory:
+    description: Directory with all report files
+  json:
+    description: Path of the JSON report
+  html:
+    description: Path of the HTML report
+  sarif:
+    description: Path of the SARIF report, for github/codeql-action/upload-sarif
+  markdown:
+    description: Path of the Markdown summary
+
+runs:
+  using: node24
+  main: packages/github/dist-action/index.js

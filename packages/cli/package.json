@@ -1,0 +1,41 @@
+{
+  "name": "@depcheck/cli",
+  "version": "0.1.0",
+  "description": "Command line interface for DepCheck",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethdia27/DepCheck.git",
+    "directory": "packages/cli"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@depcheck/core": "workspace:^",
+    "@depcheck/engine": "workspace:^",
+    "@depcheck/ingestion": "workspace:^",
+    "@depcheck/reporters": "workspace:^",
+    "@depcheck/sdk": "workspace:^",
+    "@depcheck/security": "workspace:^",
+    "commander": "^15.1.0",
+    "picocolors": "^1.1.1"
+  },
+  "bin": {
+    "depcheck": "./dist/bin.js"
+  }
+}

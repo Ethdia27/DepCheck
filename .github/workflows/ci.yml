@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: depcheck_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1"
+          --health-interval 3s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - name: The committed action bundle matches its source
+        run: |
+          if [ -n "$(git status --porcelain packages/github/dist-action)" ]; then
+            echo '::error::Run "pnpm build" and commit packages/github/dist-action'
+            exit 1
+          fi
+      - name: The API reference and the SDK example match the source
+        run: |
+          pnpm docs:reference --check
+          pnpm --filter depcheck-example-sdk run check
+      - run: pnpm test
+      - run: pnpm test:integration
+      - run: pnpm test:perf
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Start the server with its database and queue
+        run: docker compose up --build --wait --wait-timeout 300
+        env:
+          POSTGRES_PASSWORD: ci-only
+      - run: curl --fail --silent --show-error http://127.0.0.1:3000/readyz
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+        env:
+          POSTGRES_PASSWORD: ci-only
+      - name: Run the command line image
+        run: |
+          docker build --target cli --tag depcheck-cli .
+          docker run --rm depcheck-cli --version
+
+  dependencies:
+    name: DepCheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: depcheck
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.depcheck.outputs.report-directory
+        with:
+          name: depcheck-report
+          path: ${{ steps.depcheck.outputs.report-directory }}

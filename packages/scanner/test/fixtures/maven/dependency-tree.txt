@@ -1,0 +1,10 @@
+com.example:fx:jar:1.0
++- com.fasterxml.jackson.core:jackson-databind:jar:2.9.8:compile
+|  +- com.fasterxml.jackson.core:jackson-annotations:jar:2.9.0:compile
+|  \- com.fasterxml.jackson.core:jackson-core:jar:2.9.8:compile
++- org.springframework:spring-web:jar:5.3.18:compile
+|  +- org.springframework:spring-beans:jar:5.3.18:compile
+|  \- org.springframework:spring-core:jar:5.3.18:compile
+|     \- org.springframework:spring-jcl:jar:5.3.18:compile
+\- junit:junit:jar:4.12:test
+   \- org.hamcrest:hamcrest-core:jar:1.3:test

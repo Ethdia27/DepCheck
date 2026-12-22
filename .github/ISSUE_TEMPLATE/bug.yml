@@ -1,0 +1,41 @@
+name: Bug
+description: DepCheck fails, crashes or misbehaves
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: The smallest manifest or lockfile that shows the problem helps a lot. Remove private package names.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options:
+        - Command line
+        - GitHub Action
+        - Server or REST API
+        - Dashboard
+        - SDK
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or logs
+      description: Check that they contain no tokens.
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: DepCheck version or commit, Node.js version and operating system
+    validations:
+      required: true

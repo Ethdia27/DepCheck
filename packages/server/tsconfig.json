@@ -1,0 +1,44 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../engine"
+    },
+    {
+      "path": "../graph"
+    },
+    {
+      "path": "../ingestion"
+    },
+    {
+      "path": "../policy"
+    },
+    {
+      "path": "../registries"
+    },
+    {
+      "path": "../reporters"
+    },
+    {
+      "path": "../security"
+    },
+    {
+      "path": "../health"
+    },
+    {
+      "path": "../sdk"
+    },
+    {
+      "path": "../scanner"
+    }
+  ]
+}

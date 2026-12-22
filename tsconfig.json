@@ -1,0 +1,50 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/ingestion"
+    },
+    {
+      "path": "packages/scanner"
+    },
+    {
+      "path": "packages/registries"
+    },
+    {
+      "path": "packages/security"
+    },
+    {
+      "path": "packages/graph"
+    },
+    {
+      "path": "packages/health"
+    },
+    {
+      "path": "packages/policy"
+    },
+    {
+      "path": "packages/recommendations"
+    },
+    {
+      "path": "packages/engine"
+    },
+    {
+      "path": "packages/reporters"
+    },
+    {
+      "path": "packages/sdk"
+    },
+    {
+      "path": "packages/cli"
+    },
+    {
+      "path": "packages/github"
+    },
+    {
+      "path": "packages/server"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+# Runs DepCheck on http://localhost:3000. See .env.example for the settings.
+name: depcheck
+
+services:
+  server:
+    build:
+      context: .
+      target: server
+    image: ghcr.io/ethdia27/depcheck:latest
+    # Local only. Put a proxy with TLS in front before exposing it.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATABASE_URL: postgres://depcheck@postgres:5432/depcheck
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      REDIS_URL: redis://valkey:6379
+      DEPCHECK_INSECURE_COOKIES: ${DEPCHECK_INSECURE_COOKIES:-true}
+      DEPCHECK_ADMIN_TOKEN:
+      GITHUB_TOKEN:
+      NVD_API_KEY:
+    volumes:
+      - cache:/cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: depcheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "depcheck", "-h", "127.0.0.1"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    # Holds the job queue: it must survive restarts and never evict entries.
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - valkey:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  cache:
+  postgres:
+  valkey:
