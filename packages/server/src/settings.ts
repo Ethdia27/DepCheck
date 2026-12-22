@@ -22,7 +22,8 @@ const SettingsSchema = z.object({
   DEPCHECK_REFRESH_HOURS: z.coerce.number().min(0).default(24),
   /** Reports kept per project. */
   DEPCHECK_KEEP_REPORTS: z.coerce.number().int().min(1).default(100),
-  DEPCHECK_MAX_BODY_MB: z.coerce.number().min(1).max(512).default(64),
+  /** Applies after decompression. 10,000 dependencies take about 80 MB. */
+  DEPCHECK_MAX_BODY_MB: z.coerce.number().min(1).max(500).default(256),
   /** Lets webhooks reach private networks. */
   DEPCHECK_ALLOW_PRIVATE_WEBHOOKS: flag,
   DEPCHECK_CACHE_DIR: z.string().optional(),

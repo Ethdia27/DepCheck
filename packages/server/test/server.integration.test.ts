@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { parseConfig, type ScanReport } from '@depcheck/core';
 import { DepCheckClient, verifyWebhook } from '@depcheck/sdk';
 import { bootstrap } from '@depcheck/server';
@@ -201,6 +202,31 @@ describe('failures', () => {
 
   it('creates the first organisation only once', async () => {
     expect(await bootstrap(server.db, 'Again', undefined)).toBeNull();
+  });
+});
+
+describe('compressed requests', () => {
+  const post = (body: Uint8Array | string, encoding: string) =>
+    fetch(`${server.url}/api/v1/projects`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        'content-type': 'application/json',
+        'content-encoding': encoding,
+      },
+      body: body as BodyInit,
+    });
+  it('accepts gzip and nothing else', async () => {
+    expect((await post(gzipSync('{"name":"zipped"}'), 'gzip')).status).toBe(201);
+    expect((await post('{"name":"br"}', 'br')).status).toBe(415);
+    expect((await post('{"name":"not compressed"}', 'gzip')).status).toBe(400);
+  });
+  it('stops at the limit when a small body expands', async () => {
+    // 20 MB of spaces in about 20 kB; the test server allows 5 MB.
+    const bomb = gzipSync(`{"name":"${' '.repeat(20 * 1024 * 1024)}"}`);
+    expect(bomb.length).toBeLessThan(50_000);
+    expect((await post(bomb, 'gzip')).status).toBe(413);
+    expect((await fetch(`${server.url}/readyz`)).status).toBe(200);
   });
 });
 

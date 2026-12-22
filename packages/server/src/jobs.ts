@@ -162,6 +162,8 @@ export class Workers {
       // when the report is stored, so that changing them later works both ways.
       const config = parseConfig({
         projectName: project!.name,
+        // Only manifests are submitted, so a search for imports proves nothing.
+        scan: { detectUnused: false },
         health: { thresholds: policy.health.thresholds },
       });
       const report = await this.#analyse(await unpack(row.files), config);

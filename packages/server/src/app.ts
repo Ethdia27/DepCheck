@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createGunzip } from 'node:zlib';
 import { DepCheckError, errorMessage } from '@depcheck/core';
 import { VERSION } from '@depcheck/engine';
 import cookie from '@fastify/cookie';
@@ -134,6 +135,20 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
       api.addHook('onRequest', async (request) => {
         if (request.routeOptions.config.public) return;
         request.principal = await authenticate(store, request);
+      });
+      // Fastify counts the decompressed bytes against the body limit.
+      api.addHook('preParsing', async (request, _reply, payload) => {
+        const encoding = request.headers['content-encoding'];
+        if (!encoding || encoding === 'identity') return payload;
+        if (encoding !== 'gzip') {
+          throw new HttpError(415, 'UNSUPPORTED_ENCODING', 'Only gzip is supported');
+        }
+        const plain = Object.assign(createGunzip(), { receivedEncodedLength: 0 });
+        payload.on('data', (chunk: Buffer) => {
+          plain.receivedEncodedLength += chunk.length;
+        });
+        payload.on('error', (error) => plain.destroy(error));
+        return payload.pipe(plain);
       });
       // Registered after authentication so that limits count per token.
       await api.register(rateLimit, {

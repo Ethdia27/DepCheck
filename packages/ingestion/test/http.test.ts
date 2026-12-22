@@ -175,6 +175,9 @@ describe('failure handling', () => {
     const { http, calls } = setup([], { offline: true });
     await expect(get(http)).rejects.toMatchObject({ code: 'OFFLINE' });
     expect(calls).toHaveLength(0);
+    // A gap must not look like a complete answer.
+    expect(http.statistics()[0]).toMatchObject({ detail: expect.stringMatching(/^Offline: \d+/) });
+    expect(http.statistics()[0]!.status).not.toBe('ok');
   });
 
   it('survives a broken cache', async () => {

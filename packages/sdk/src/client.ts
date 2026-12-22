@@ -46,6 +46,10 @@ export interface ClientOptions {
   timeoutMs?: number;
 }
 
+const COMPRESS_FROM = 100_000;
+const gzip = (text: string): Promise<ArrayBuffer> =>
+  new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+
 type Query = Record<string, string | number | boolean | undefined>;
 export interface PageOptions {
   limit?: number;
@@ -70,6 +74,9 @@ export class DepCheckClient {
     for (const [name, value] of Object.entries(query ?? {})) {
       if (value !== undefined) search.set(name, String(value));
     }
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    // Reports repeat themselves a lot and shrink to about a tenth.
+    const compress = text !== undefined && text.length > COMPRESS_FROM;
     const response = await this.#fetch(
       `${this.#base}${path}${search.size > 0 ? `?${search}` : ''}`,
       {
@@ -78,18 +85,19 @@ export class DepCheckClient {
           accept: 'application/json',
           // Browsers cannot send this header cross-site without permission.
           'x-depcheck-client': 'sdk',
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(text === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(compress ? { 'content-encoding': 'gzip' } : {}),
           ...(this.options.token ? { authorization: `Bearer ${this.options.token}` } : {}),
         },
         signal: AbortSignal.timeout(this.options.timeoutMs ?? 60_000),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(text === undefined ? {} : { body: compress ? await gzip(text) : text }),
       },
     );
     if (response.status === 204) return undefined as T;
-    const text = await response.text();
+    const answer = await response.text();
     let value: unknown;
     try {
-      value = JSON.parse(text);
+      value = JSON.parse(answer);
     } catch {
       throw new ApiError(
         response.status,

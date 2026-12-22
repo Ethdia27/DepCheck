@@ -74,6 +74,7 @@ export function registerAccountRoutes(
   api.post(
     '/session',
     {
+      bodyLimit: 4096,
       config: { public: true, rateLimit: { max: 10, timeWindow: 60_000 } },
       schema: {
         tags: ['Account'],

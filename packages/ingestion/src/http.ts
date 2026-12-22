@@ -72,6 +72,8 @@ interface Counter {
   cacheHits: number;
   successes: number;
   failures: number;
+  /** Lookups that an offline scan could not answer. */
+  offlineMisses: number;
   lastError?: string;
 }
 
@@ -210,17 +212,28 @@ export class HttpClient {
   statistics(): SourceStatus[] {
     return [...this.#counters].map(([source, c]) => ({
       source,
-      status: c.failures === 0 ? 'ok' : c.successes + c.cacheHits > 0 ? 'partial' : 'failed',
+      status:
+        c.failures + c.offlineMisses === 0
+          ? 'ok'
+          : c.successes + c.cacheHits > 0
+            ? 'partial'
+            : c.failures > 0
+              ? 'failed'
+              : 'disabled',
       requests: c.requests,
       cacheHits: c.cacheHits,
-      ...(c.lastError ? { detail: c.lastError } : {}),
+      ...(c.lastError
+        ? { detail: c.lastError }
+        : c.offlineMisses > 0
+          ? { detail: `Offline: ${c.offlineMisses} lookups were not in the cache` }
+          : {}),
     }));
   }
 
   #counter(source: string): Counter {
     let counter = this.#counters.get(source);
     if (!counter) {
-      counter = { requests: 0, cacheHits: 0, successes: 0, failures: 0 };
+      counter = { requests: 0, cacheHits: 0, successes: 0, failures: 0, offlineMisses: 0 };
       this.#counters.set(source, counter);
     }
     return counter;
@@ -271,6 +284,7 @@ export class HttpClient {
         counter.cacheHits++;
         return this.#fromCache<T>(url, options, cached, true);
       }
+      counter.offlineMisses++;
       throw new DepCheckError('OFFLINE', `Offline and not cached: ${url}`);
     }
 

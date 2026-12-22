@@ -11,3 +11,5 @@ depcheck-report.*
 .DS_Store
 # The GitHub Action must ship its bundle.
 !packages/github/dist-action/
+# Built by @depcheck/dashboard.
+packages/server/public/
