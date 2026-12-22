@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
     }
   },
   "files": [
@@ -28,6 +32,8 @@
   "dependencies": {
     "@depcheck/core": "workspace:^",
     "@depcheck/engine": "workspace:^",
-    "@depcheck/reporters": "workspace:^"
+    "@depcheck/reporters": "workspace:^",
+    "@depcheck/scanner": "workspace:^",
+    "zod": "^4.6.7"
   }
 }

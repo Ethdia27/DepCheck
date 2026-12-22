@@ -8,6 +8,11 @@ const alias = readdirSync(new URL('./packages', import.meta.url)).map((name) => 
   replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
 }));
 
+alias.push({
+  find: /^@depcheck\/sdk\/client$/,
+  replacement: fileURLToPath(new URL('./packages/sdk/src/client.ts', import.meta.url)),
+});
+
 export default defineConfig({
   resolve: { alias },
   test: {

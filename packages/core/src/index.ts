@@ -1,4 +1,5 @@
 export * from './config.js';
+export * from './diff.js';
 export * from './ecosystem.js';
 export * from './errors.js';
 export * from './evidence.js';

@@ -201,11 +201,11 @@ function collect(input: PolicyInput, rules: RulesConfig): Candidate[] {
       !byKey.get(finding.dependency)?.direct
     )
       continue;
-    // Several majors side by side are normal in npm and Cargo.
-    const level =
-      rule === 'conflicts' && finding.severity === 'low' && rules.conflicts.level !== 'off'
-        ? 'info'
-        : rules[rule].level;
+    // Several majors side by side are normal in npm and Cargo, and a single weak
+    // release signal is worth a note rather than a warning.
+    const minor =
+      finding.severity === 'low' && (rule === 'conflicts' || rule === 'suspiciousReleases');
+    const level = minor && rules[rule].level !== 'off' ? 'info' : rules[rule].level;
     add(level, rule, finding.dependency, finding.title, { findingId: finding.id });
   }
 
