@@ -67,6 +67,10 @@ interface HostState {
   blockReason: 'rate-limited' | 'failing' | null;
   /** What the last failure was, e.g. `HTTP 503`. */
   lastFailure: string;
+  /** No request goes out before this, because the host asked to slow down. */
+  resumeAt: number;
+  /** Pauses since the last success. */
+  pauses: number;
 }
 
 interface Counter {
@@ -82,6 +86,9 @@ interface Counter {
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
 const BREAKER_THRESHOLD = 5;
 const BREAKER_COOLDOWN_MS = 30_000;
+/** Pause after a rate limit response that names no delay; doubles each time. */
+const LIMIT_PAUSE_MS = 2000;
+const MAX_LIMIT_PAUSES = 3;
 const NOT_FOUND_TTL_SECONDS = 3600;
 
 const PRIVATE_HEADERS = new Set(['authorization', 'apikey', 'private-token', 'x-api-key']);
@@ -252,6 +259,8 @@ export class HttpClient {
         blockedUntil: 0,
         blockReason: null,
         lastFailure: '',
+        resumeAt: 0,
+        pauses: 0,
       };
       this.#hosts.set(hostname, state);
     }
@@ -393,7 +402,7 @@ export class HttpClient {
     if (host.blockedUntil <= this.#clock.now()) return;
     const until = new Date(host.blockedUntil).toISOString();
     throw host.blockReason === 'rate-limited'
-      ? new DepCheckError('RATE_LIMITED', `${hostname} rate limit reached; resets ${until}`)
+      ? new DepCheckError('RATE_LIMITED', `${hostname} rate limit reached; paused until ${until}`)
       : new DepCheckError(
           'SOURCE_UNAVAILABLE',
           `${hostname} keeps failing (${host.lastFailure}); paused until ${until}`,
@@ -409,7 +418,10 @@ export class HttpClient {
     const host = this.#host(hostname);
     const counter = this.#counter(options.source);
 
-    for (let attempt = 0; ; attempt++) {
+    // Being asked to wait is not a failure, so it has a more generous limit.
+    let failed = 0;
+    let postponed = 0;
+    for (;;) {
       const outcome = await host.semaphore.run(async () => {
         this.#assertAvailable(host, hostname);
         const { requestsPerSecond, burst = 1 } = host.policy;
@@ -418,7 +430,12 @@ export class HttpClient {
           if (delay > 0) await this.#clock.sleep(delay);
           this.#assertAvailable(host, hostname);
         }
+        while (host.resumeAt > this.#clock.now()) {
+          await this.#clock.sleep(host.resumeAt - this.#clock.now());
+          this.#assertAvailable(host, hostname);
+        }
         counter.requests++;
+        const sentAt = this.#clock.now();
         try {
           const response = await this.#fetch(url, {
             method: options.method ?? 'GET',
@@ -426,10 +443,14 @@ export class HttpClient {
             ...(options.body === undefined ? {} : { body: options.body }),
             signal: AbortSignal.timeout(this.#options.timeoutMs),
           });
+          // Before the slot is free, or the next request would slip through.
+          const { demanded, limited } = this.#noteLimit(host, hostname, response, sentAt);
           return {
             status: response.status,
             headers: response.headers,
             body: await this.#readBody(response, url),
+            demanded,
+            limited,
           };
         } catch (error) {
           if (error instanceof DepCheckError) throw error;
@@ -445,16 +466,9 @@ export class HttpClient {
         }
       }
 
-      const status = 'error' in outcome ? null : outcome.status;
-      const demanded = 'error' in outcome ? null : serverDelay(outcome.headers, this.#clock.now());
-      const limited = status === 429 || (status === 403 && demanded !== null);
+      const { status, demanded, limited } =
+        'error' in outcome ? { status: null, demanded: null, limited: false } : outcome;
       const reason = 'error' in outcome ? describeCause(outcome.error) : `HTTP ${status}`;
-
-      if (limited && demanded !== null && demanded > this.#options.maxRetryDelayMs) {
-        host.blockedUntil = this.#clock.now() + demanded;
-        host.blockReason = 'rate-limited';
-        this.#assertAvailable(host, hostname);
-      }
       const retryable = status === null || limited || RETRYABLE.has(status);
       if (!retryable) {
         throw new DepCheckError(
@@ -462,7 +476,9 @@ export class HttpClient {
           `${hostname} refused the request (${reason})`,
         );
       }
-      if (attempt >= this.#options.retries) {
+      const attempts = failed + postponed + 1;
+      const { retries } = this.#options;
+      if (limited ? ++postponed > retries * 3 : ++failed > retries) {
         if (++host.failures >= BREAKER_THRESHOLD) {
           host.blockedUntil = this.#clock.now() + BREAKER_COOLDOWN_MS;
           host.blockReason = 'failing';
@@ -471,12 +487,45 @@ export class HttpClient {
         }
         throw new DepCheckError(
           limited ? 'RATE_LIMITED' : 'SOURCE_UNAVAILABLE',
-          `${hostname} failed after ${attempt + 1} attempts (${reason})`,
+          `${hostname} failed after ${attempts} attempts (${reason})`,
         );
       }
-      const backoff = Math.min(500 * 2 ** attempt, this.#options.maxRetryDelayMs);
+      if (limited) continue;
+      const backoff = Math.min(500 * 2 ** (failed - 1), this.#options.maxRetryDelayMs);
       await this.#clock.sleep(demanded ?? backoff * (0.5 + Math.random() / 2));
     }
+  }
+
+  /** Slows everybody down when a host asks for it, not only one request. */
+  #noteLimit(
+    host: HostState,
+    hostname: string,
+    { ok, status, headers }: Response,
+    sentAt: number,
+  ): { demanded: number | null; limited: boolean } {
+    const now = this.#clock.now();
+    const demanded = serverDelay(headers, now);
+    const limited = status === 429 || (status === 403 && demanded !== null);
+    // Answers to requests that were already under way say nothing new.
+    const current = sentAt >= host.resumeAt;
+    if (ok && current) host.pauses = 0;
+    if (!limited) return { demanded, limited };
+
+    const { maxRetryDelayMs } = this.#options;
+    if (demanded !== null && demanded > maxRetryDelayMs) {
+      host.blockedUntil = now + demanded;
+    } else if (current && ++host.pauses > MAX_LIMIT_PAUSES) {
+      host.pauses = 0;
+      host.blockedUntil = now + BREAKER_COOLDOWN_MS;
+    } else if (current) {
+      host.resumeAt =
+        now + (demanded ?? Math.min(LIMIT_PAUSE_MS * 2 ** (host.pauses - 1), maxRetryDelayMs));
+    }
+    if (host.blockedUntil > now) {
+      host.blockReason = 'rate-limited';
+      this.#assertAvailable(host, hostname);
+    }
+    return { demanded, limited };
   }
 
   async #readBody(response: Response, url: string): Promise<string> {

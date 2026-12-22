@@ -132,6 +132,41 @@ describe('failure handling', () => {
     expect(clock.slept).toEqual([7000]);
   });
 
+  it('holds back all requests to a host that asks to slow down', async () => {
+    let allowedFrom = START;
+    const answer = () => {
+      // A server that lets three requests through every three seconds.
+      if (served < 3) return ++served && json({ n: 1 });
+      if (clock.time < allowedFrom + 3000) return new Response('', { status: 429 });
+      allowedFrom = clock.time;
+      served = 1;
+      return json({ n: 1 });
+    };
+    let served = 0;
+    const { http, calls, clock } = setup(
+      Array.from({ length: 40 }, () => answer),
+      { hostPolicies: { 'registry.example': { concurrency: 2 } } },
+    );
+    const names = Array.from({ length: 12 }, (_, i) => `${URL_A}${i}`);
+    const results = await Promise.all(names.map((url) => get(http, url)));
+    expect(results).toHaveLength(12);
+    // Between two of the four windows, one request that is under way hits the
+    // limit, and both slots try once too early after the first, shorter pause.
+    expect(calls).toHaveLength(12 + 3 * (1 + 2));
+  });
+
+  it('gives up on a host that keeps limiting requests', async () => {
+    const limited = () => new Response('', { status: 429 });
+    const { http, calls, clock } = setup([limited, limited, limited, limited]);
+    await expect(get(http)).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      message: expect.stringContaining('rate limit reached; paused until'),
+    });
+    await expect(get(http, `${URL_A}2`)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(calls).toHaveLength(4);
+    expect(clock.slept).toEqual([2000, 4000, 8000]);
+  });
+
   it('stops calling a host whose quota is exhausted until it resets', async () => {
     const reset = START / 1000 + 3600;
     const { http, calls, clock } = setup([
