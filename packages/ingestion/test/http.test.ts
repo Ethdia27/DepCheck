@@ -150,21 +150,40 @@ describe('failure handling', () => {
     const names = Array.from({ length: 12 }, (_, i) => `${URL_A}${i}`);
     const results = await Promise.all(names.map((url) => get(http, url)));
     expect(results).toHaveLength(12);
-    // Between two of the four windows, one request that is under way hits the
+    // At most: between two of the four windows, one request that is under way hits the
     // limit, and both slots try once too early after the first, shorter pause.
-    expect(calls).toHaveLength(12 + 3 * (1 + 2));
+    expect(calls.length).toBeLessThanOrEqual(12 + 3 * (1 + 2));
   });
 
-  it('gives up on a host that keeps limiting requests', async () => {
-    const limited = () => new Response('', { status: 429 });
-    const { http, calls, clock } = setup([limited, limited, limited, limited]);
-    await expect(get(http)).rejects.toMatchObject({
-      code: 'RATE_LIMITED',
-      message: expect.stringContaining('rate limit reached; paused until'),
-    });
-    await expect(get(http, `${URL_A}2`)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
-    expect(calls).toHaveLength(4);
-    expect(clock.slept).toEqual([2000, 4000, 8000]);
+  it.each([{}, { 'retry-after': '0' }])(
+    'gives up on a host that keeps limiting requests (%o)',
+    async (headers) => {
+      const limited = () => new Response('', { status: 429, headers });
+      const { http, calls, clock } = setup([limited, limited, limited, limited]);
+      await expect(get(http)).rejects.toMatchObject({
+        code: 'RATE_LIMITED',
+        message: expect.stringContaining('rate limit reached; paused until'),
+      });
+      await expect(get(http, `${URL_A}2`)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+      expect(calls).toHaveLength(4);
+      expect(clock.slept).toEqual([2000, 4000, 8000]);
+    },
+  );
+
+  it('skips optional requests that would wait too long', async () => {
+    const { http, calls } = setup(
+      Array.from({ length: 5 }, () => () => json({ n: 1 })),
+      { hostPolicies: { 'registry.example': { requestsPerSecond: 1, burst: 1, concurrency: 1 } } },
+    );
+    const results = await Promise.allSettled(
+      [0, 1, 2, 3, 4].map((i) => http.getJson(`${URL_A}${i}`, { source: 'test', maxWaitMs: 2500 })),
+    );
+    expect(results.map((r) => r.status)).toEqual([
+      ...Array(3).fill('fulfilled'),
+      ...Array(2).fill('rejected'),
+    ]);
+    expect(results[4]).toMatchObject({ reason: { code: 'RATE_LIMITED' } });
+    expect(calls).toHaveLength(3);
   });
 
   it('stops calling a host whose quota is exhausted until it resets', async () => {

@@ -56,6 +56,11 @@ export interface RequestOptions<T> {
    * changes so that old cache entries are not reused.
    */
   reduce?: { id: string; fn: (body: string) => T };
+  /**
+   * Skips the request if rate limits hold it back for longer. For data that is
+   * nice to have, but not worth a slow scan.
+   */
+  maxWaitMs?: number;
 }
 
 interface HostState {
@@ -421,17 +426,29 @@ export class HttpClient {
     // Being asked to wait is not a failure, so it has a more generous limit.
     let failed = 0;
     let postponed = 0;
+    const { maxWaitMs = Infinity } = options;
+    const deadline = this.#clock.now() + maxWaitMs;
+    const wait = async (ms: number) => {
+      if (this.#clock.now() + ms > deadline) {
+        throw new DepCheckError(
+          'RATE_LIMITED',
+          `${hostname} accepts few requests at a time; skipped what would take over ${maxWaitMs / 1000} s`,
+        );
+      }
+      if (ms > 0) await this.#clock.sleep(ms);
+    };
     for (;;) {
       const outcome = await host.semaphore.run(async () => {
         this.#assertAvailable(host, hostname);
+        await wait(0);
         const { requestsPerSecond, burst = 1 } = host.policy;
         if (requestsPerSecond) {
           const delay = await this.#limiter.reserve(hostname, { requestsPerSecond, burst });
-          if (delay > 0) await this.#clock.sleep(delay);
+          await wait(delay);
           this.#assertAvailable(host, hostname);
         }
         while (host.resumeAt > this.#clock.now()) {
-          await this.#clock.sleep(host.resumeAt - this.#clock.now());
+          await wait(host.resumeAt - this.#clock.now());
           this.#assertAvailable(host, hostname);
         }
         counter.requests++;
@@ -519,7 +536,8 @@ export class HttpClient {
       host.blockedUntil = now + BREAKER_COOLDOWN_MS;
     } else if (current) {
       host.resumeAt =
-        now + (demanded ?? Math.min(LIMIT_PAUSE_MS * 2 ** (host.pauses - 1), maxRetryDelayMs));
+        // npm refuses requests with `Retry-After: 0`, which is no help.
+        now + (demanded || Math.min(LIMIT_PAUSE_MS * 2 ** (host.pauses - 1), maxRetryDelayMs));
     }
     if (host.blockedUntil > now) {
       host.blockReason = 'rate-limited';

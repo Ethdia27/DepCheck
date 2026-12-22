@@ -77,6 +77,27 @@ describe('npm', () => {
     expect(stats.value).toEqual({ recent: 140, periodDays: 28, trend: -0.5 });
   });
 
+  it('asks about many packages at once where npm allows it', async () => {
+    const daily = (n: number) => ({ downloads: Array(56).fill({ downloads: n }) });
+    const { http, calls } = fakeHttp({
+      'https://api.npmjs.org/downloads/range/*': (url: string) =>
+        url.endsWith('/a,b,gone') ? { a: daily(1), b: daily(2), gone: null } : daily(3),
+    });
+    const npm = new NpmRegistry(http);
+    npm.planDownloads(['b', '@s/c', 'a', 'gone']);
+    const [a, b, c, gone] = await Promise.allSettled(
+      ['a', 'b', '@s/c', 'gone'].map((n) => npm.fetchDownloads(n)),
+    );
+    expect(a).toMatchObject({ value: { value: { recent: 28 } } });
+    expect(b).toMatchObject({ value: { value: { recent: 56 } } });
+    expect(c).toMatchObject({ value: { value: { recent: 84 } } });
+    expect(gone).toMatchObject({ reason: { code: 'NOT_FOUND' } });
+    expect(calls).toHaveLength(2);
+    // One package alone is answered without the outer object.
+    npm.planDownloads(['a']);
+    expect((await npm.fetchDownloads('a')).value.recent).toBe(84);
+  });
+
   it('sends registry tokens only to the configured registry', async () => {
     const { http, calls } = fakeHttp({
       'https://npm.acme.test/x': packument,

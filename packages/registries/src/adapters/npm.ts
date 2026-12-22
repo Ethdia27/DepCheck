@@ -1,4 +1,5 @@
 import {
+  DepCheckError,
   type DownloadStats,
   type PackageProfile,
   type PublishedVersion,
@@ -11,6 +12,7 @@ import { normalizeRepositoryUrl } from '../repositories/url.js';
 import {
   authHeaders,
   baseUrl,
+  DOWNLOADS_MAX_WAIT_MS,
   downloadTrend,
   isoDate,
   type RegistryAdapter,
@@ -131,10 +133,24 @@ function reduceRequirements(body: string): RequirementTable {
   );
 }
 
+interface DailyDownloads {
+  downloads: { downloads: number }[];
+}
+const npmDownloads = (value: DailyDownloads): DownloadStats =>
+  downloadTrend(value.downloads.map((d) => d.downloads));
+
+interface DownloadBatch {
+  names: string[];
+  result?: Promise<Sourced<Record<string, DownloadStats>>>;
+}
+/** Documented limit for asking about several packages at once. */
+const MAX_BATCH = 128;
+
 export class NpmRegistry implements RegistryAdapter {
   readonly ecosystem = 'npm';
   readonly source = 'npm-registry';
   readonly #base: string;
+  readonly #batches = new Map<string, DownloadBatch>();
 
   constructor(
     private readonly http: HttpClient,
@@ -173,16 +189,47 @@ export class NpmRegistry implements RegistryAdapter {
     };
   }
 
+  planDownloads(names: readonly string[]): void {
+    // Scoped packages can only be asked about one by one.
+    const plain = [...new Set(names)].filter((n) => !n.startsWith('@')).sort();
+    this.#batches.clear();
+    // A batch of one gets an answer of a different shape.
+    for (let i = 0; plain.length - i > 1; i += MAX_BATCH) {
+      const batch = { names: plain.slice(i, i + MAX_BATCH) };
+      for (const name of batch.names) this.#batches.set(name, batch);
+    }
+  }
+
   async fetchDownloads(name: string): Promise<Sourced<DownloadStats>> {
+    const batch = this.#batches.get(name);
+    if (!batch) {
+      return this.#downloads(name, 'npm-downloads-1', (body) =>
+        npmDownloads(JSON.parse(body) as DailyDownloads),
+      );
+    }
+    batch.result ??= this.#downloads(batch.names.join(','), 'npm-downloads-batch-1', (body) =>
+      Object.fromEntries(
+        Object.entries(JSON.parse(body) as Record<string, DailyDownloads | null>).flatMap(
+          ([key, value]) => (value ? [[key, npmDownloads(value)]] : []),
+        ),
+      ),
+    );
+    const { value, provenance } = await batch.result;
+    if (!Object.hasOwn(value, name)) {
+      throw new DepCheckError('NOT_FOUND', `npm has no download numbers for ${name}`);
+    }
+    return sourced(value[name]!, provenance);
+  }
+
+  #downloads<T>(names: string, id: string, fn: (body: string) => T): Promise<Sourced<T>> {
     // Two 28-day periods, so weekday effects cancel out. The API lags a day.
     const day = 86_400_000;
     const format = (time: number) => new Date(time).toISOString().slice(0, 10);
     const end = Date.now() - 2 * day;
-    const { value, provenance } = await this.http.getJson<{ downloads: { downloads: number }[] }>(
-      `https://api.npmjs.org/downloads/range/${format(end - 55 * day)}:${format(end)}/${name}`,
-      { source: 'npm-downloads' },
+    return this.http.getJson<T>(
+      `https://api.npmjs.org/downloads/range/${format(end - 55 * day)}:${format(end)}/${names}`,
+      { source: 'npm-downloads', maxWaitMs: DOWNLOADS_MAX_WAIT_MS, reduce: { id, fn } },
     );
-    return sourced(downloadTrend(value.downloads.map((d) => d.downloads)), provenance);
   }
 
   async #requirements(name: string): Promise<RequirementTable> {

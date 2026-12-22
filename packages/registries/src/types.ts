@@ -28,11 +28,16 @@ export interface RegistryAdapter {
   fetchProfile(name: string, options: ProfileOptions): Promise<PackageProfile>;
   /** Absent when the ecosystem publishes no reliable recent download numbers. */
   fetchDownloads?(name: string): Promise<Sourced<DownloadStats>>;
+  /** Announces for whom `fetchDownloads` will be called, to save requests. */
+  planDownloads?(names: readonly string[]): void;
   /** Published versions, for resolution. */
   fetchVersions(name: string): Promise<string[]>;
   /** What one published version requires. */
   fetchRequirements(name: string, version: string): Promise<VersionRequirement[]>;
 }
+
+/** Download numbers are a detail of the health score; do not wait long. */
+export const DOWNLOADS_MAX_WAIT_MS = 30_000;
 
 export interface RegistryOptions {
   /** Base URL without a trailing slash. */

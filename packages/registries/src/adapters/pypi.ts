@@ -13,6 +13,7 @@ import { evaluateMarker } from '../resolution/markers.js';
 import {
   authHeaders,
   baseUrl,
+  DOWNLOADS_MAX_WAIT_MS,
   downloadTrend,
   isoDate,
   type RegistryAdapter,
@@ -184,6 +185,7 @@ export class PyPiRegistry implements RegistryAdapter {
       data: { category: string; date: string; downloads: number }[];
     }>(`https://pypistats.org/api/packages/${encodeURIComponent(name)}/overall?mirrors=false`, {
       source: 'pypistats',
+      maxWaitMs: DOWNLOADS_MAX_WAIT_MS,
     });
     const daily = value.data
       .filter((d) => d.category === 'without_mirrors')

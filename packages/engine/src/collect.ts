@@ -43,6 +43,15 @@ export async function collectProfiles(
     direct: versions.some((v) => graph.depth(v.key) === 1),
   }));
 
+  if (downloads && registryMode !== 'off') {
+    for (const [ecosystem, group] of groupBy(
+      packages.filter((p) => p.direct),
+      (p) => p.ecosystem,
+    )) {
+      context.registries.get(ecosystem)?.planDownloads?.(group.map((p) => p.name));
+    }
+  }
+
   let completed = 0;
   const profiles = new Map<string, PackageProfile>();
   await mapConcurrent(packages, CONCURRENCY, async (p) => {

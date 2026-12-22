@@ -109,8 +109,8 @@ export class Semaphore {
  */
 export const DEFAULT_HOST_POLICIES: Record<string, HostPolicy> = {
   'registry.npmjs.org': { concurrency: 16 },
-  // Undocumented, but it answers bursts of a few dozen requests with HTTP 429.
-  'api.npmjs.org': { requestsPerSecond: 4, burst: 8, concurrency: 2 },
+  // Undocumented. Measured in December 2026: about 20 requests in 10 seconds.
+  'api.npmjs.org': { requestsPerSecond: 2, burst: 5, concurrency: 2 },
   'pypi.org': { concurrency: 10 },
   'pypistats.org': { requestsPerSecond: 0.5, burst: 5, concurrency: 1 },
   'index.crates.io': { concurrency: 16 },
